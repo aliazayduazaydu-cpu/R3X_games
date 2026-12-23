@@ -1,0 +1,557 @@
+-- R3X Hub - Combat, ESP, Hitbox, Auto Farm (enemies + BossFolder) & Stats HUD
+-- Compatible with Delta / Mobile Executors
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Load R3X Library
+local R3X = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/aliazayduazaydu-cpu/R3X-library/refs/heads/main/Library"
+))()
+
+-- State
+local State = {
+    AutoFarm = false,
+    TargetMode = "Boss First", -- "Boss First", "Nearest", "Enemies Only", "Boss Only"
+    OrbitDistance = 20,
+    BossExtraDistance = 8,
+    OrbitHeight = 6,
+    OrbitSpeed = 2.2,
+    AutoAttack = false,
+    AutoReload = false,
+    SelectedWeapon = nil,
+    HitboxEnabled = false,
+    HitboxSize = 14,
+    HitboxTransparency = 0.75,
+    ESPEnabled = false,
+    ShowStatsHUD = true,
+    AttackCooldown = 0.14
+}
+
+local Highlights = {}
+local OriginalSizes = setmetatable({}, { __mode = "k" })
+
+-- Helpers
+local function getCharacter()
+    return LocalPlayer.Character
+end
+
+local function getHRP()
+    local char = getCharacter()
+    return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHumanoid()
+    local char = getCharacter()
+    return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function collectTargetsFromFolder(folder, isBoss, out)
+    if not folder then return end
+    for _, model in ipairs(folder:GetChildren()) do
+        if model:IsA("Model") then
+            local hum = model:FindFirstChildOfClass("Humanoid")
+            local hrp = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head")
+            if hum and hrp and hum.Health > 0 then
+                table.insert(out, {
+                    model = model,
+                    hum = hum,
+                    hrp = hrp,
+                    isBoss = isBoss
+                })
+            end
+        end
+    end
+end
+
+local function getEnemies(includeBosses)
+    local list = {}
+    collectTargetsFromFolder(Workspace:FindFirstChild("enemies"), false, list)
+    if includeBosses == nil or includeBosses then
+        collectTargetsFromFolder(Workspace:FindFirstChild("BossFolder"), true, list)
+    end
+    return list
+end
+
+local function getTargetEnemy()
+    local hrp = getHRP()
+    if not hrp then return nil end
+
+    local enemiesFolder = Workspace:FindFirstChild("enemies")
+    local bossFolder = Workspace:FindFirstChild("BossFolder")
+    local candidates = {}
+
+    if State.TargetMode == "Boss Only" then
+        collectTargetsFromFolder(bossFolder, true, candidates)
+    elseif State.TargetMode == "Enemies Only" then
+        collectTargetsFromFolder(enemiesFolder, false, candidates)
+    elseif State.TargetMode == "Boss First" then
+        collectTargetsFromFolder(bossFolder, true, candidates)
+        if #candidates == 0 then
+            collectTargetsFromFolder(enemiesFolder, false, candidates)
+        end
+    else -- "Nearest"
+        collectTargetsFromFolder(enemiesFolder, false, candidates)
+        collectTargetsFromFolder(bossFolder, true, candidates)
+    end
+
+    local best, bestDist = nil, math.huge
+    for _, e in ipairs(candidates) do
+        local d = (e.hrp.Position - hrp.Position).Magnitude
+        if d < bestDist then
+            bestDist = d
+            best = e
+        end
+    end
+    return best
+end
+
+local function getBackpackWeapons()
+    local names = {}
+    local bp = LocalPlayer:FindFirstChild("Backpack")
+    if bp then
+        for _, tool in ipairs(bp:GetChildren()) do
+            if tool:IsA("Tool") then
+                table.insert(names, tool.Name)
+            end
+        end
+    end
+    local char = getCharacter()
+    if char then
+        for _, tool in ipairs(char:GetChildren()) do
+            if tool:IsA("Tool") and not table.find(names, tool.Name) then
+                table.insert(names, tool.Name)
+            end
+        end
+    end
+    table.sort(names)
+    return names
+end
+
+local function equipSelectedWeapon()
+    local char = getCharacter()
+    local hum = getHumanoid()
+    local bp = LocalPlayer:FindFirstChild("Backpack")
+    if not char or not hum or not bp then return nil end
+
+    local equipped = char:FindFirstChildOfClass("Tool")
+    if State.SelectedWeapon then
+        if equipped and equipped.Name == State.SelectedWeapon then
+            return equipped
+        end
+        local tool = bp:FindFirstChild(State.SelectedWeapon)
+        if tool and tool:IsA("Tool") then
+            hum:EquipTool(tool)
+            return tool
+        end
+    end
+    return equipped
+end
+
+-- Top-Right Stats HUD
+local function createStatsHUD()
+    local parentGui = (gethui and gethui()) or CoreGui
+    local old = parentGui:FindFirstChild("R3X_StatsHUD")
+    if old then old:Destroy() end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "R3X_StatsHUD"
+    gui.ResetOnSpawn = false
+    gui.Parent = parentGui
+
+    local frame = Instance.new("Frame")
+    frame.Name = "Card"
+    frame.AnchorPoint = Vector2.new(1, 0)
+    frame.Position = UDim2.new(1, -14, 0, 14)
+    frame.Size = UDim2.new(0, 195, 0, 96)
+    frame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+    frame.BackgroundTransparency = 0.15
+    frame.BorderSizePixel = 0
+    frame.Parent = gui
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = frame
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(0, 200, 150)
+    stroke.Thickness = 1.2
+    stroke.Transparency = 0.35
+    stroke.Parent = frame
+
+    local function makeLine(text, yPos)
+        local lbl = Instance.new("TextLabel")
+        lbl.BackgroundTransparency = 1
+        lbl.Position = UDim2.new(0, 12, 0, yPos)
+        lbl.Size = UDim2.new(1, -24, 0, 26)
+        lbl.Font = Enum.Font.GothamBold
+        lbl.TextSize = 14
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextColor3 = Color3.fromRGB(235, 240, 248)
+        lbl.Text = text
+        lbl.Parent = frame
+        return lbl
+    end
+
+    local cashLbl = makeLine("Cash: ...", 8)
+    local killsLbl = makeLine("Kills: ...", 35)
+    local levelLbl = makeLine("Level: ...", 62)
+
+    task.spawn(function()
+        while gui.Parent do
+            frame.Visible = State.ShowStatsHUD
+            if State.ShowStatsHUD then
+                local ls = LocalPlayer:FindFirstChild("leaderstats")
+                local cash = ls and ls:FindFirstChild("Cash")
+                local kills = ls and ls:FindFirstChild("Kills")
+                local level = ls and ls:FindFirstChild("Level")
+
+                cashLbl.Text = "Cash: " .. tostring(cash and cash.Value or 0)
+                killsLbl.Text = "Kills: " .. tostring(kills and kills.Value or 0)
+                levelLbl.Text = "Level: " .. tostring(level and level.Value or 0)
+            end
+            task.wait(0.35)
+        end
+    end)
+end
+
+createStatsHUD()
+
+-- ESP System (Enemies + BossFolder)
+local function clearESP()
+    for model, hl in pairs(Highlights) do
+        if hl and hl.Parent then hl:Destroy() end
+        Highlights[model] = nil
+    end
+end
+
+local function updateESP()
+    if not State.ESPEnabled then
+        clearESP()
+        return
+    end
+
+    local active = {}
+    for _, e in ipairs(getEnemies(true)) do
+        active[e.model] = true
+        local hl = Highlights[e.model]
+        if not hl then
+            hl = Instance.new("Highlight")
+            hl.Name = "R3X_ESP"
+            hl.FillTransparency = 0.55
+            hl.OutlineTransparency = 0.1
+            hl.Adornee = e.model
+            hl.Parent = e.model
+            Highlights[e.model] = hl
+        end
+
+        if e.isBoss then
+            hl.FillColor = Color3.fromRGB(185, 45, 255)
+            hl.OutlineColor = Color3.fromRGB(255, 215, 0)
+        else
+            hl.FillColor = Color3.fromRGB(255, 65, 65)
+            hl.OutlineColor = Color3.fromRGB(255, 220, 90)
+        end
+    end
+
+    for model, hl in pairs(Highlights) do
+        if not active[model] then
+            if hl and hl.Parent then hl:Destroy() end
+            Highlights[model] = nil
+        end
+    end
+end
+
+-- Hitbox Expander (Enemies + BossFolder)
+local function updateHitboxes()
+    for _, e in ipairs(getEnemies(true)) do
+        local hrp = e.model:FindFirstChild("HumanoidRootPart")
+        if hrp and hrp:IsA("BasePart") then
+            if State.HitboxEnabled then
+                if not OriginalSizes[hrp] then
+                    OriginalSizes[hrp] = {
+                        Size = hrp.Size,
+                        Transparency = hrp.Transparency,
+                        CanCollide = hrp.CanCollide
+                    }
+                end
+                hrp.Size = Vector3.new(State.HitboxSize, State.HitboxSize, State.HitboxSize)
+                hrp.Transparency = State.HitboxTransparency
+                hrp.CanCollide = false
+            elseif OriginalSizes[hrp] then
+                local orig = OriginalSizes[hrp]
+                hrp.Size = orig.Size
+                hrp.Transparency = orig.Transparency
+                hrp.CanCollide = orig.CanCollide
+            end
+        end
+    end
+end
+
+-- Attack Helper (GunController + KnifeController)
+local lastAttack = 0
+local function performAttack(target)
+    if not target or not target.hrp then return end
+    if tick() - lastAttack < State.AttackCooldown then return end
+    lastAttack = tick()
+
+    local tool = equipSelectedWeapon()
+    if not tool then return end
+
+    local originPart = tool:FindFirstChild("Origin") or tool:FindFirstChild("Handle") or getHRP()
+    local originPos = originPart and originPart.Position or target.hrp.Position
+    local hitPart = target.model:FindFirstChild("Head") or target.hrp
+    local dir = (hitPart.Position - originPos)
+
+    local gunRemote = ReplicatedStorage:FindFirstChild("Gun")
+    if gunRemote and gunRemote:IsA("RemoteEvent") and tool:FindFirstChild("GunController") then
+        gunRemote:FireServer({
+            Name = tool.Name,
+            Hit = hitPart,
+            Origin = originPos,
+            Pos = hitPart.Position,
+            Normal = dir.Magnitude > 0 and -dir.Unit or Vector3.yAxis,
+            Direction = dir
+        })
+        return
+    end
+
+    local forHackers = ReplicatedStorage:FindFirstChild("forhackers")
+    if forHackers and forHackers:IsA("RemoteFunction") and tool:FindFirstChild("KnifeController") then
+        pcall(function()
+            forHackers:InvokeServer("hit", tool.Name, hitPart)
+        end)
+        return
+    end
+
+    pcall(function()
+        tool:Activate()
+    end)
+end
+
+-- Auto Reload helper
+local lastReload = 0
+local function tryAutoReload()
+    if not State.AutoReload then return end
+    if tick() - lastReload < 1.8 then return end
+    local char = getCharacter()
+    local hum = getHumanoid()
+    local bp = LocalPlayer:FindFirstChild("Backpack")
+    if not char or not hum or not bp then return end
+
+    local tool = char:FindFirstChildOfClass("Tool")
+    if tool and tool:FindFirstChild("GunController") then
+        local ammoAttr = tool:GetAttribute("Ammo") or tool:GetAttribute("Magazine")
+        if ammoAttr ~= nil and ammoAttr <= 0 then
+            lastReload = tick()
+            local name = tool.Name
+            hum:UnequipTools()
+            task.wait(0.12)
+            local reTool = bp:FindFirstChild(name)
+            if reTool then hum:EquipTool(reTool) end
+        end
+    end
+end
+
+-- Main Loop
+local angle = 0
+RunService.Heartbeat:Connect(function(dt)
+    updateESP()
+    updateHitboxes()
+    tryAutoReload()
+
+    local target = getTargetEnemy()
+    local hrp = getHRP()
+
+    if State.AutoFarm and target and hrp then
+        angle += dt * State.OrbitSpeed
+        local dist = State.OrbitDistance + (target.isBoss and State.BossExtraDistance or 0)
+        local offset = Vector3.new(
+            math.cos(angle) * dist,
+            State.OrbitHeight,
+            math.sin(angle) * dist
+        )
+        local desiredPos = target.hrp.Position + offset
+        hrp.CFrame = CFrame.lookAt(desiredPos, target.hrp.Position)
+    end
+
+    if State.AutoAttack and target then
+        performAttack(target)
+    end
+end)
+
+-- R3X UI Window
+local Window = R3X:MakeWindow({
+    Name = "R3X | Zombie & Boss Hub",
+    IntroEnabled = true,
+    IntroText = "مطور علاوي - R3X Hub",
+    SaveConfig = false
+})
+
+local MainTab = Window:MakeTab({
+    Name = "Auto Farm",
+    Icon = "swords"
+})
+
+local CombatTab = Window:MakeTab({
+    Name = "Weapons",
+    Icon = "crosshair"
+})
+
+local VisualTab = Window:MakeTab({
+    Name = "Visuals",
+    Icon = "eye"
+})
+
+-- Auto Farm Section
+MainTab:AddSection({ Name = "Targeting & Safe Orbit" })
+
+MainTab:AddDropdown({
+    Name = "Target Priority",
+    Options = { "Boss First", "Nearest", "Enemies Only", "Boss Only" },
+    Default = State.TargetMode,
+    Callback = function(v)
+        State.TargetMode = v
+    end
+})
+
+MainTab:AddToggle({
+    Name = "Auto Farm (Safe Distance)",
+    Default = false,
+    Callback = function(v)
+        State.AutoFarm = v
+    end
+})
+
+MainTab:AddSlider({
+    Name = "Safe Distance",
+    Min = 10,
+    Max = 55,
+    Default = State.OrbitDistance,
+    Increment = 1,
+    ValueName = " studs",
+    Callback = function(v)
+        State.OrbitDistance = v
+    end
+})
+
+MainTab:AddSlider({
+    Name = "Boss Extra Distance",
+    Min = 0,
+    Max = 35,
+    Default = State.BossExtraDistance,
+    Increment = 1,
+    ValueName = " studs",
+    Callback = function(v)
+        State.BossExtraDistance = v
+    end
+})
+
+MainTab:AddSlider({
+    Name = "Orbit Height",
+    Min = 0,
+    Max = 25,
+    Default = State.OrbitHeight,
+    Increment = 1,
+    ValueName = " studs",
+    Callback = function(v)
+        State.OrbitHeight = v
+    end
+})
+
+MainTab:AddToggle({
+    Name = "Auto Attack",
+    Default = false,
+    Callback = function(v)
+        State.AutoAttack = v
+    end
+})
+
+MainTab:AddToggle({
+    Name = "Auto Reload",
+    Default = false,
+    Callback = function(v)
+        State.AutoReload = v
+    end
+})
+
+-- Weapons Section
+CombatTab:AddSection({ Name = "Weapon Selector" })
+
+local weaponList = getBackpackWeapons()
+local WeaponDropdown = CombatTab:AddDropdown({
+    Name = "Choose Weapon",
+    Options = #weaponList > 0 and weaponList or { "None" },
+    Default = weaponList[1] or "None",
+    Callback = function(selected)
+        if selected ~= "None" then
+            State.SelectedWeapon = selected
+            equipSelectedWeapon()
+        end
+    end
+})
+
+CombatTab:AddButton({
+    Name = "Refresh Weapons",
+    Callback = function()
+        local list = getBackpackWeapons()
+        WeaponDropdown:Refresh(list, true)
+        R3X:MakeNotification({
+            Name = "R3X",
+            Content = "Updated weapon list (" .. tostring(#list) .. ")",
+            Time = 3
+        })
+    end
+})
+
+-- Visuals & Hitbox Section
+VisualTab:AddSection({ Name = "ESP & Hitbox" })
+
+VisualTab:AddToggle({
+    Name = "Enemy & Boss ESP",
+    Default = false,
+    Callback = function(v)
+        State.ESPEnabled = v
+    end
+})
+
+VisualTab:AddToggle({
+    Name = "NPC & Boss Hitbox Expander",
+    Default = false,
+    Callback = function(v)
+        State.HitboxEnabled = v
+    end
+})
+
+VisualTab:AddSlider({
+    Name = "Hitbox Size",
+    Min = 4,
+    Max = 30,
+    Default = State.HitboxSize,
+    Increment = 1,
+    ValueName = " studs",
+    Callback = function(v)
+        State.HitboxSize = v
+    end
+})
+
+VisualTab:AddToggle({
+    Name = "Top-Right Stats HUD",
+    Default = true,
+    Callback = function(v)
+        State.ShowStatsHUD = v
+    end
+})
+
+Window:SetGradient(Color3.fromRGB(0, 200, 150))
+
+R3X:MakeNotification({
+    Name = "R3X Hub",
+    Content = "BossFolder + enemies ready!",
+    Time = 4
+})
