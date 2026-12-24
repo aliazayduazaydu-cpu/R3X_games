@@ -1,0 +1,495 @@
+-- ═══════════════════════════════════════════════════════════
+-- R3X Farm Hub - Hoops / Orbs / Gems / Crystals
+-- النسخة الكاملة مع اختيار الكريستال
+-- ═══════════════════════════════════════════════════════════
+
+if getgenv().R3XFarmHub then
+    pcall(function() getgenv().R3XFarmHub:Destroy() end)
+end
+
+local R3X = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/aliazayduazaydu-cpu/R3X-library/refs/heads/main/Library"
+))()
+
+local Window = R3X:MakeWindow({
+    Name = "R3X Farm Hub",
+    IntroEnabled = true,
+    IntroText = "R3X Farm Hub Loaded",
+    IntroIcon = "rbxassetid://4384403532",
+    SaveConfig = false
+})
+
+getgenv().R3XFarmHub = Window
+
+-- ═══════════ Services ═══════════
+local Players      = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer  = Players.LocalPlayer
+
+-- ═══════════ Helpers ═══════════
+local function getHRP()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function notify(name, content)
+    R3X:MakeNotification({
+        Name = name,
+        Content = content,
+        Time = 3,
+        Image = "rbxassetid://4384403532"
+    })
+end
+
+-- اخذ مباشر (Fire Touch)
+local function fireTouch(part)
+    local hrp = getHRP()
+    if not hrp or not part then return end
+    pcall(function()
+        if firetouchinterest then
+            firetouchinterest(hrp, part, 0)
+            task.wait(0.05)
+            firetouchinterest(hrp, part, 1)
+        end
+    end)
+end
+
+-- تنقل
+local function teleportTo(part)
+    local hrp = getHRP()
+    if not hrp or not part then return end
+    pcall(function()
+        hrp.CFrame = part.CFrame + Vector3.new(0, 3, 0)
+    end)
+end
+
+-- bring (نقل الهدف تحتك)
+local function bringTo(part)
+    local hrp = getHRP()
+    if not hrp or not part then return end
+    pcall(function()
+        part.CFrame = hrp.CFrame
+    end)
+end
+
+-- سحب (Tween)
+local function pullTo(part, duration)
+    local hrp = getHRP()
+    if not hrp or not part then return end
+    duration = duration or 0.3
+    pcall(function()
+        local tween = TweenService:Create(
+            part,
+            TweenInfo.new(duration, Enum.EasingStyle.Linear),
+            { CFrame = hrp.CFrame }
+        )
+        tween:Play()
+        tween.Completed:Wait()
+    end)
+end
+
+-- البحث عن الهدف (outerOrb / outerGem) داخل أي كائن
+local function findTarget(obj, partName)
+    if obj.Name == partName and obj:IsA("BasePart") then
+        return obj
+    end
+    local child = obj:FindFirstChild(partName)
+    if child and child:IsA("BasePart") then
+        return child
+    end
+    return nil
+end
+
+-- ═══════════════════════════════════════════════════════════
+--                     عملية الحلقات
+-- ═══════════════════════════════════════════════════════════
+local function processHoops(method)
+    local hoops = workspace:FindFirstChild("Hoops")
+    if not hoops then
+        notify("Hoops", "لم يتم العثور على workspace.Hoops")
+        return
+    end
+
+    local count = 0
+    for _, hoop in ipairs(hoops:GetChildren()) do
+        if hoop:IsA("BasePart") then
+            count = count + 1
+            if method == "direct" then
+                fireTouch(hoop)
+            elseif method == "teleport" then
+                teleportTo(hoop)
+                task.wait(0.15)
+            elseif method == "bring" then
+                bringTo(hoop)
+                task.wait(0.1)
+                fireTouch(hoop)
+                task.wait(0.05)
+            end
+        end
+    end
+    notify("Hoops", "تمت معالجة " .. count .. " حلقة")
+end
+
+-- ═══════════════════════════════════════════════════════════
+--              عملية الأوربز / الجيمز
+-- ═══════════════════════════════════════════════════════════
+local function processOrbLike(partName, method, label)
+    local orbFolder = workspace:FindFirstChild("orbFolder")
+    if not orbFolder then
+        notify(label, "لم يتم العثور على workspace.orbFolder")
+        return
+    end
+
+    local count = 0
+    for _, city in ipairs(orbFolder:GetChildren()) do
+        if city:IsA("Folder") or city:IsA("Model") then
+            for _, obj in ipairs(city:GetChildren()) do
+                local target = findTarget(obj, partName)
+                if target then
+                    count = count + 1
+                    if method == "pull" then
+                        pullTo(target)
+                    elseif method == "direct" then
+                        fireTouch(target)
+                    elseif method == "teleport" then
+                        teleportTo(target)
+                        task.wait(0.15)
+                    elseif method == "bring" then
+                        bringTo(target)
+                        task.wait(0.1)
+                        fireTouch(target)
+                        task.wait(0.05)
+                    end
+                end
+            end
+        end
+    end
+    notify(label, "تمت معالجة " .. count .. " عنصر")
+end
+
+-- ═══════════════════════════════════════════════════════════
+--                    عملية الكريستالات
+-- ═══════════════════════════════════════════════════════════
+local CrystalList     = {}
+local SelectedCrystal = nil
+
+-- جمع الكريستالات (يدعم Folder / Model / BasePart مباشرة)
+local function collectCrystals()
+    local folder = workspace:FindFirstChild("mapCrystalsFolder")
+    if not folder then return {} end
+
+    local list = {}
+    for i, obj in ipairs(folder:GetChildren()) do
+        if obj:IsA("BasePart") then
+            table.insert(list, { name = obj.Name, part = obj })
+        elseif obj:IsA("Model") then
+            local part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+            if part then
+                table.insert(list, { name = obj.Name, part = part })
+            end
+        elseif obj:IsA("Folder") then
+            for _, sub in ipairs(obj:GetChildren()) do
+                if sub:IsA("BasePart") then
+                    table.insert(list, { name = obj.Name .. "/" .. sub.Name, part = sub })
+                elseif sub:IsA("Model") then
+                    local part = sub.PrimaryPart or sub:FindFirstChildWhichIsA("BasePart")
+                    if part then
+                        table.insert(list, { name = obj.Name .. "/" .. sub.Name, part = part })
+                    end
+                end
+            end
+        end
+    end
+    return list
+end
+
+-- تحويل القائمة لأسماء فريدة
+local function getCrystalNames()
+    local names = {}
+    local seen = {}
+    for i, c in ipairs(CrystalList) do
+        local nm = c.name or ("Crystal_" .. i)
+        if not seen[nm] then
+            seen[nm] = true
+            table.insert(names, nm)
+        end
+    end
+    return names
+end
+
+-- إيجاد الكريستال بالاسم
+local function findCrystalByName(name)
+    for i, c in ipairs(CrystalList) do
+        local nm = c.name or ("Crystal_" .. i)
+        if nm == name then
+            return c.part
+        end
+    end
+    return nil
+end
+
+-- تحديث القائمة
+local function refreshCrystals()
+    CrystalList = collectCrystals()
+    return getCrystalNames()
+end
+
+-- ═══════════════════════════════════════════════════════════
+--                        التبويبات
+-- ═══════════════════════════════════════════════════════════
+
+local MainTab     = Window:MakeTab({ Name = "Main",     Icon = "home"    })
+local HoopsTab    = Window:MakeTab({ Name = "Hoops",    Icon = "circle"  })
+local OrbsTab     = Window:MakeTab({ Name = "Orbs",     Icon = "star"    })
+local GemsTab     = Window:MakeTab({ Name = "Gems",     Icon = "diamond" })
+local CrystalTab  = Window:MakeTab({ Name = "Crystals", Icon = "map"     })
+
+-- ═══════════════════════════════════════════════════════════
+--                        Main Tab
+-- ═══════════════════════════════════════════════════════════
+MainTab:AddSection({ Name = "Information" })
+MainTab:AddParagraph(
+    "R3X Farm Hub",
+    "اختر التبويب المناسب لاختيار طريقة الجمع:\n• Hoops\n• Orbs\n• Gems\n• Crystals"
+)
+
+MainTab:AddSection({ Name = "Quick Farm" })
+
+MainTab:AddButton({
+    Name = "🚀 Farm All (Direct)",
+    Callback = function()
+        processHoops("direct")
+        processOrbLike("outerOrb", "direct", "Orbs")
+        processOrbLike("outerGem", "direct", "Gems")
+        notify("Farm", "اكتمل الجمع المباشر")
+    end
+})
+
+MainTab:AddButton({
+    Name = "⚡ Farm All (Teleport)",
+    Callback = function()
+        processHoops("teleport")
+        processOrbLike("outerOrb", "teleport", "Orbs")
+        processOrbLike("outerGem", "teleport", "Gems")
+        notify("Farm", "اكتمل الجمع بالتنقل")
+    end
+})
+
+MainTab:AddButton({
+    Name = "🌀 Farm All (Bring)",
+    Callback = function()
+        processHoops("bring")
+        processOrbLike("outerOrb", "bring", "Orbs")
+        processOrbLike("outerGem", "bring", "Gems")
+        notify("Farm", "اكتمل الجمع بالـ Bring")
+    end
+})
+
+-- ═══════════════════════════════════════════════════════════
+--                       Hoops Tab
+-- ═══════════════════════════════════════════════════════════
+HoopsTab:AddSection({ Name = "Hoops - workspace.Hoops" })
+
+HoopsTab:AddButton({
+    Name = "1️⃣ اخذ مباشر (Direct)",
+    Callback = function() processHoops("direct") end
+})
+
+HoopsTab:AddButton({
+    Name = "2️⃣ تنقل (Teleport)",
+    Callback = function() processHoops("teleport") end
+})
+
+HoopsTab:AddButton({
+    Name = "3️⃣ Bring (اسحب تحتك)",
+    Callback = function() processHoops("bring") end
+})
+
+-- ═══════════════════════════════════════════════════════════
+--                        Orbs Tab
+-- ═══════════════════════════════════════════════════════════
+OrbsTab:AddSection({ Name = "Orbs - workspace.orbFolder" })
+
+OrbsTab:AddButton({
+    Name = "1️⃣ سحب (Pull)",
+    Callback = function() processOrbLike("outerOrb", "pull", "Orbs") end
+})
+
+OrbsTab:AddButton({
+    Name = "2️⃣ اخذ مباشر (Direct)",
+    Callback = function() processOrbLike("outerOrb", "direct", "Orbs") end
+})
+
+OrbsTab:AddButton({
+    Name = "3️⃣ تنقل (Teleport)",
+    Callback = function() processOrbLike("outerOrb", "teleport", "Orbs") end
+})
+
+OrbsTab:AddButton({
+    Name = "4️⃣ Bring (اسحب تحتك)",
+    Callback = function() processOrbLike("outerOrb", "bring", "Orbs") end
+})
+
+-- ═══════════════════════════════════════════════════════════
+--                        Gems Tab
+-- ═══════════════════════════════════════════════════════════
+GemsTab:AddSection({ Name = "Gems - workspace.orbFolder" })
+
+GemsTab:AddButton({
+    Name = "1️⃣ سحب (Pull)",
+    Callback = function() processOrbLike("outerGem", "pull", "Gems") end
+})
+
+GemsTab:AddButton({
+    Name = "2️⃣ اخذ مباشر (Direct)",
+    Callback = function() processOrbLike("outerGem", "direct", "Gems") end
+})
+
+GemsTab:AddButton({
+    Name = "3️⃣ تنقل (Teleport)",
+    Callback = function() processOrbLike("outerGem", "teleport", "Gems") end
+})
+
+GemsTab:AddButton({
+    Name = "4️⃣ Bring (اسحب تحتك)",
+    Callback = function() processOrbLike("outerGem", "bring", "Gems") end
+})
+
+-- ═══════════════════════════════════════════════════════════
+--                     Crystals Tab
+-- ═══════════════════════════════════════════════════════════
+CrystalTab:AddSection({ Name = "Crystals - workspace.mapCrystalsFolder" })
+
+local initialNames = refreshCrystals()
+local CrystalDropdown
+CrystalDropdown = CrystalTab:AddDropdown({
+    Name = "اختر الكريستال",
+    Options = initialNames,
+    Default = initialNames[1] or "",
+    Callback = function(value)
+        SelectedCrystal = value
+    end
+})
+
+CrystalTab:AddButton({
+    Name = "🔄 تحديث قائمة الكريستالات",
+    Callback = function()
+        local names = refreshCrystals()
+        if CrystalDropdown then
+            CrystalDropdown:Refresh(names, true)
+        end
+        notify("Crystals", "تم تحديث القائمة (" .. #names .. " كريستال)")
+    end
+})
+
+CrystalTab:AddSection({ Name = "Actions" })
+
+CrystalTab:AddButton({
+    Name = "📍 تنقل إلى الكريستال المختار",
+    Callback = function()
+        if not SelectedCrystal then
+            notify("Crystals", "اختر كريستال أولاً")
+            return
+        end
+        local target = findCrystalByName(SelectedCrystal)
+        if target then
+            teleportTo(target)
+            notify("Crystals", "تم الانتقال إلى: " .. tostring(SelectedCrystal))
+        else
+            notify("Crystals", "لم يتم العثور على الكريستال المختار")
+        end
+    end
+})
+
+CrystalTab:AddButton({
+    Name = "✋ اخذ الكريستال المختار (Direct)",
+    Callback = function()
+        if not SelectedCrystal then
+            notify("Crystals", "اختر كريستال أولاً")
+            return
+        end
+        local target = findCrystalByName(SelectedCrystal)
+        if target then
+            fireTouch(target)
+            notify("Crystals", "تم اخذ: " .. tostring(SelectedCrystal))
+        else
+            notify("Crystals", "لم يتم العثور على الكريستال المختار")
+        end
+    end
+})
+
+CrystalTab:AddButton({
+    Name = "🌀 Bring الكريستال المختار",
+    Callback = function()
+        if not SelectedCrystal then
+            notify("Crystals", "اختر كريستال أولاً")
+            return
+        end
+        local target = findCrystalByName(SelectedCrystal)
+        if target then
+            bringTo(target)
+            task.wait(0.1)
+            fireTouch(target)
+            notify("Crystals", "تم سحب: " .. tostring(SelectedCrystal))
+        else
+            notify("Crystals", "لم يتم العثور على الكريستال المختار")
+        end
+    end
+})
+
+CrystalTab:AddSection({ Name = "All Crystals" })
+
+CrystalTab:AddButton({
+    Name = "📍 تنقل إلى جميع الكريستالات",
+    Callback = function()
+        if #CrystalList == 0 then refreshCrystals() end
+        if #CrystalList == 0 then
+            notify("Crystals", "لا توجد كريستالات")
+            return
+        end
+        local count = 0
+        for i, c in ipairs(CrystalList) do
+            if c.part then
+                teleportTo(c.part)
+                count = count + 1
+                task.wait(0.5)
+            end
+        end
+        notify("Crystals", "تم الانتقال إلى " .. count .. " كريستال")
+    end
+})
+
+CrystalTab:AddButton({
+    Name = "✋ اخذ جميع الكريستالات (Direct)",
+    Callback = function()
+        if #CrystalList == 0 then refreshCrystals() end
+        if #CrystalList == 0 then
+            notify("Crystals", "لا توجد كريستالات")
+            return
+        end
+        local count = 0
+        for i, c in ipairs(CrystalList) do
+            if c.part then
+                fireTouch(c.part)
+                count = count + 1
+                task.wait(0.05)
+            end
+        end
+        notify("Crystals", "تم اخذ " .. count .. " كريستال")
+    end
+})
+
+-- ═══════════════════════════════════════════════════════════
+--                       Appearance
+-- ═══════════════════════════════════════════════════════════
+Window:SetGradient(Color3.fromRGB(0, 200, 150))
+
+R3X:MakeNotification({
+    Name = "R3X Farm Hub",
+    Content = "تم تحميل السكربت بنجاح ✅",
+    Time = 5,
+    Image = "rbxassetid://4384403532"
+})
+
+print("[R3X Farm Hub] Loaded successfully")
