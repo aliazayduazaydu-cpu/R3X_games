@@ -1,458 +1,85 @@
--- Obfuscated with QuasarTools (Lua / Luau)
-if getgenv().R3XFarmHub then
-    pcall(function() getgenv().R3XFarmHub:Destroy() end)
-end
-
-local _0x7av44 = loadstring(game:HttpGet(
-    "\104\116\116\112\115\058\047\047\114\097\119\046\103\105\116\104\117\098\117\115\101\114\099\111\110\116\101\110\116\046\099\111\109\047\097\108\105\097\122\097\121\100\117\097\122\097\121\100\117\045\099\112\117\047\082\051\088\045\108\105\098\114\097\114\121\047\114\101\102\115\047\104\101\097\100\115\047\109\097\105\110\047\076\105\098\114\097\114\121"
-))()
-
-local _0x7bv61 = _0x7av44:MakeWindow({
- _0x95v73 = "\082\051\088\032\070\097\114\109\032\072\117\098", _0x96v75 = true, _0x97v54 = "\082\051\088\032\070\097\114\109\032\072\117\098\032\076\111\097\100\101\100", _0x98v34 = "\114\098\120\097\115\115\101\116\105\100\058\047\047\052\051\056\052\052\048\051\053\051\050", _0x99v99 = false
-})
-
-getgenv().R3XFarmHub = _0x7bv61
-
-
-local _0x7cv35      = game:GetService("\080\108\097\121\101\114\115")
-local _0x7dv83 = game:GetService("\084\119\101\101\110\083\101\114\118\105\099\101")
-local _0x7ev17  = _0x7cv35._0x7ev17
-
-
-local function _0x64v30()
-    local _0x7fv70 = _0x7ev17.Character
-    if not _0x7fv70 then return nil end
-    return _0x7fv70:FindFirstChild("\072\117\109\097\110\111\105\100\082\111\111\116\080\097\114\116")
-end
-
-local function _0x65v52(_0x66v23, _0x67v72)
-    _0x7av44:MakeNotification({
- _0x95v73 = _0x66v23, _0x9av28 = _0x67v72, _0x9bv52 = 3, _0x9cv22 = "\114\098\120\097\115\115\101\116\105\100\058\047\047\052\051\056\052\052\048\051\053\051\050"
-    })
-end
-
-
-local function _0x68v48(_0x69v10)
-    local _0x80v15 = _0x64v30()
-    if not _0x80v15 or not _0x69v10 then return end
-    pcall(function()
-        if firetouchinterest then
-            firetouchinterest(_0x80v15, _0x69v10, 0)
-            task.wait(0.05)
-            firetouchinterest(_0x80v15, _0x69v10, 1)
-        end
-    end)
-end
-
-
-local function _0x6av18(_0x69v10)
-    local _0x80v15 = _0x64v30()
-    if not _0x80v15 or not _0x69v10 then return end
-    pcall(function()
-        _0x80v15.CFrame = _0x69v10.CFrame + Vector3.new(0, 3, 0)
-    end)
-end
-
-
-local function _0x6bv94(_0x69v10)
-    local _0x80v15 = _0x64v30()
-    if not _0x80v15 or not _0x69v10 then return end
-    pcall(function()
-        _0x69v10.CFrame = _0x80v15.CFrame
-    end)
-end
-
-
-local function _0x6cv33(_0x69v10, _0x6dv10)
-    local _0x80v15 = _0x64v30()
-    if not _0x80v15 or not _0x69v10 then return end
- _0x6dv10 = _0x6dv10 or 0.3
-    pcall(function()
-        local _0x81v23 = _0x7dv83:Create(
-            _0x69v10,
-            TweenInfo.new(_0x6dv10, Enum.EasingStyle.Linear),
-            { CFrame = _0x80v15.CFrame }
-        )
-        _0x81v23:Play()
-        _0x81v23.Completed:Wait()
-    end)
-end
-
-
-local function _0x6ev23(_0x6fv56, _0x70v30)
-    if _0x6fv56._0x95v73 == _0x70v30 and _0x6fv56:IsA("\066\097\115\101\080\097\114\116") then
-        return _0x6fv56
-    end
-    local _0x82v74 = _0x6fv56:FindFirstChild(_0x70v30)
-    if _0x82v74 and _0x82v74:IsA("\066\097\115\101\080\097\114\116") then
-        return _0x82v74
-    end
-    return nil
-end
-
-
-
-
-local function _0x71v10(_0x72v56)
-    local _0x83v32 = workspace:FindFirstChild("\072\111\111\112\115")
-    if not _0x83v32 then
-        _0x65v52("\072\111\111\112\115", "\1604\1605\032\1610\1578\1605\032\1575\1604\1593\1579\1608\1585\032\1593\1604\1609\032\119\111\114\107\115\112\097\099\101\046\072\111\111\112\115")
-        return
-    end
-
-    local _0x84v63 = 0
-    for _, hoop in ipairs(_0x83v32:GetChildren()) do
-        if hoop:IsA("\066\097\115\101\080\097\114\116") then
- _0x84v63 = _0x84v63 + 1
-            if _0x72v56 == "\100\105\114\101\099\116" then
-                _0x68v48(hoop)
-            elseif _0x72v56 == "\116\101\108\101\112\111\114\116" then
-                _0x6av18(hoop)
-                task.wait(0.(0x7 + 0x8))
-            elseif _0x72v56 == "\098\114\105\110\103" then
-                _0x6bv94(hoop)
-                task.wait(0.1)
-                _0x68v48(hoop)
-                task.wait(0.05)
-            end
-        end
-    end
-    _0x65v52("\072\111\111\112\115", "\1578\1605\1578\032\1605\1593\1575\1604\1580\1577\032" .. _0x84v63 .. "\032\1581\1604\1602\1577")
-end
-
-
-
-
-local function _0x73v68(_0x70v30, _0x72v56, _0x74v15)
-    local _0x85v69 = workspace:FindFirstChild("\111\114\098\070\111\108\100\101\114")
-    if not _0x85v69 then
-        _0x65v52(_0x74v15, "\1604\1605\032\1610\1578\1605\032\1575\1604\1593\1579\1608\1585\032\1593\1604\1609\032\119\111\114\107\115\112\097\099\101\046\111\114\098\070\111\108\100\101\114")
-        return
-    end
-
-    local _0x84v63 = 0
-    for _, city in ipairs(_0x85v69:GetChildren()) do
-        if city:IsA("\070\111\108\100\101\114") or city:IsA("\077\111\100\101\108") then
-            for _, _0x6fv56 in ipairs(city:GetChildren()) do
-                local _0x86v71 = _0x6ev23(_0x6fv56, _0x70v30)
-                if _0x86v71 then
- _0x84v63 = _0x84v63 + 1
-                    if _0x72v56 == "\112\117\108\108" then
-                        _0x6cv33(_0x86v71)
-                    elseif _0x72v56 == "\100\105\114\101\099\116" then
-                        _0x68v48(_0x86v71)
-                    elseif _0x72v56 == "\116\101\108\101\112\111\114\116" then
-                        _0x6av18(_0x86v71)
-                        task.wait(0.(0x7 + 0x8))
-                    elseif _0x72v56 == "\098\114\105\110\103" then
-                        _0x6bv94(_0x86v71)
-                        task.wait(0.1)
-                        _0x68v48(_0x86v71)
-                        task.wait(0.05)
-                    end
-                end
-            end
-        end
-    end
-    _0x65v52(_0x74v15, "\1578\1605\1578\032\1605\1593\1575\1604\1580\1577\032" .. _0x84v63 .. "\032\1593\1606\1589\1585")
-end
-
-
-
-
-local _0x87v74     = {}
-local _0x88v41 = nil
-
-
-local function _0x75v74()
-    local _0x89v45 = workspace:FindFirstChild("\109\097\112\067\114\121\115\116\097\108\115\070\111\108\100\101\114")
-    if not _0x89v45 then return {} end
-
-    local _0x8av78 = {}
-    for i, _0x6fv56 in ipairs(_0x89v45:GetChildren()) do
-        if _0x6fv56:IsA("\066\097\115\101\080\097\114\116") then
-            table.insert(_0x8av78, { _0x66v23 = _0x6fv56._0x95v73, _0x69v10 = _0x6fv56 })
-        elseif _0x6fv56:IsA("\077\111\100\101\108") then
-            local _0x69v10 = _0x6fv56.PrimaryPart or _0x6fv56:FindFirstChildWhichIsA("\066\097\115\101\080\097\114\116")
-            if _0x69v10 then
-                table.insert(_0x8av78, { _0x66v23 = _0x6fv56._0x95v73, _0x69v10 = _0x69v10 })
-            end
-        elseif _0x6fv56:IsA("\070\111\108\100\101\114") then
-            for _, sub in ipairs(_0x6fv56:GetChildren()) do
-                if sub:IsA("\066\097\115\101\080\097\114\116") then
-                    table.insert(_0x8av78, { _0x66v23 = _0x6fv56._0x95v73 .. "\047" .. sub._0x95v73, _0x69v10 = sub })
-                elseif sub:IsA("\077\111\100\101\108") then
-                    local _0x69v10 = sub.PrimaryPart or sub:FindFirstChildWhichIsA("\066\097\115\101\080\097\114\116")
-                    if _0x69v10 then
-                        table.insert(_0x8av78, { _0x66v23 = _0x6fv56._0x95v73 .. "\047" .. sub._0x95v73, _0x69v10 = _0x69v10 })
-                    end
-                end
-            end
-        end
-    end
-    return _0x8av78
-end
-
-
-local function _0x76v69()
-    local _0x8bv57 = {}
-    local _0x8cv69 = {}
-    for i, c in ipairs(_0x87v74) do
-        local _0x8dv59 = c._0x66v23 or ("\067\114\121\115\116\097\108\095" .. i)
-        if not _0x8cv69[_0x8dv59] then
-            _0x8cv69[_0x8dv59] = true
-            table.insert(_0x8bv57, _0x8dv59)
-        end
-    end
-    return _0x8bv57
-end
-
-
-local function _0x77v76(_0x66v23)
-    for i, c in ipairs(_0x87v74) do
-        local _0x8dv59 = c._0x66v23 or ("\067\114\121\115\116\097\108\095" .. i)
-        if _0x8dv59 == _0x66v23 then
-            return c._0x69v10
-        end
-    end
-    return nil
-end
-
-
-local function _0x78v96()
- _0x87v74 = _0x75v74()
-    return _0x76v69()
-end
-
-
-
-
-
-local _0x8ev80     = _0x7bv61:MakeTab({ _0x95v73 = "\077\097\105\110", _0x9dv59 = "\104\111\109\101"    })
-local _0x8fv10    = _0x7bv61:MakeTab({ _0x95v73 = "\072\111\111\112\115", _0x9dv59 = "\099\105\114\099\108\101"  })
-local _0x90v26     = _0x7bv61:MakeTab({ _0x95v73 = "\079\114\098\115", _0x9dv59 = "\115\116\097\114"    })
-local _0x91v75     = _0x7bv61:MakeTab({ _0x95v73 = "\071\101\109\115", _0x9dv59 = "\100\105\097\109\111\110\100" })
-local _0x92v44  = _0x7bv61:MakeTab({ _0x95v73 = "\067\114\121\115\116\097\108\115", _0x9dv59 = "\109\097\112"     })
-
-
-
-
-_0x8ev80:AddSection({ _0x95v73 = "\073\110\102\111\114\109\097\116\105\111\110" })
-_0x8ev80:AddParagraph(
-    "\082\051\088\032\070\097\114\109\032\072\117\098",
-    "\1575\1582\1578\1585\032\1575\1604\1578\1576\1608\1610\1576\032\1575\1604\1605\1606\1575\1587\1576\032\1604\1575\1582\1578\1610\1575\1585\032\1591\1585\1610\1602\1577\032\1575\1604\1580\1605\1593\058\092\110\8226\032\072\111\111\112\115\092\110\8226\032\079\114\098\115\092\110\8226\032\071\101\109\115\092\110\8226\032\067\114\121\115\116\097\108\115"
-)
-
-_0x8ev80:AddSection({ _0x95v73 = "\081\117\105\099\107\032\070\097\114\109" })
-
-_0x8ev80:AddButton({
- _0x95v73 = "\55357\56960\032\070\097\114\109\032\065\108\108\032\040\068\105\114\101\099\116\041", _0x9ev24 = function()
-        _0x71v10("\100\105\114\101\099\116")
-        _0x73v68("\111\117\116\101\114\079\114\098", "\100\105\114\101\099\116", "\079\114\098\115")
-        _0x73v68("\111\117\116\101\114\071\101\109", "\100\105\114\101\099\116", "\071\101\109\115")
-        _0x65v52("\070\097\114\109", "\1575\1603\1578\1605\1604\032\1575\1604\1580\1605\1593\032\1575\1604\1605\1576\1575\1588\1585")
-    end
-})
-
-_0x8ev80:AddButton({
- _0x95v73 = "\9889\032\070\097\114\109\032\065\108\108\032\040\084\101\108\101\112\111\114\116\041", _0x9ev24 = function()
-        _0x71v10("\116\101\108\101\112\111\114\116")
-        _0x73v68("\111\117\116\101\114\079\114\098", "\116\101\108\101\112\111\114\116", "\079\114\098\115")
-        _0x73v68("\111\117\116\101\114\071\101\109", "\116\101\108\101\112\111\114\116", "\071\101\109\115")
-        _0x65v52("\070\097\114\109", "\1575\1603\1578\1605\1604\032\1575\1604\1580\1605\1593\032\1576\1575\1604\1578\1606\1602\1604")
-    end
-})
-
-_0x8ev80:AddButton({
- _0x95v73 = "\55356\57088\032\070\097\114\109\032\065\108\108\032\040\066\114\105\110\103\041", _0x9ev24 = function()
-        _0x71v10("\098\114\105\110\103")
-        _0x73v68("\111\117\116\101\114\079\114\098", "\098\114\105\110\103", "\079\114\098\115")
-        _0x73v68("\111\117\116\101\114\071\101\109", "\098\114\105\110\103", "\071\101\109\115")
-        _0x65v52("\070\097\114\109", "\1575\1603\1578\1605\1604\032\1575\1604\1580\1605\1593\032\1576\1575\1604\1600\032\066\114\105\110\103")
-    end
-})
-
-
-
-
-_0x8fv10:AddSection({ _0x95v73 = "\072\111\111\112\115\032\045\032\119\111\114\107\115\112\097\099\101\046\072\111\111\112\115" })
-
-_0x8fv10:AddButton({
- _0x95v73 = "\049\65039\8419\032\1575\1582\1584\032\1605\1576\1575\1588\1585\032\040\068\105\114\101\099\116\041", _0x9ev24 = function() _0x71v10("\100\105\114\101\099\116") end
-})
-
-_0x8fv10:AddButton({
- _0x95v73 = "\050\65039\8419\032\1578\1606\1602\1604\032\040\084\101\108\101\112\111\114\116\041", _0x9ev24 = function() _0x71v10("\116\101\108\101\112\111\114\116") end
-})
-
-_0x8fv10:AddButton({
- _0x95v73 = "\051\65039\8419\032\066\114\105\110\103\032\040\1575\1587\1581\1576\032\1578\1581\1578\1603\041", _0x9ev24 = function() _0x71v10("\098\114\105\110\103") end
-})
-
-
-
-
-_0x90v26:AddSection({ _0x95v73 = "\079\114\098\115\032\045\032\119\111\114\107\115\112\097\099\101\046\111\114\098\070\111\108\100\101\114" })
-
-_0x90v26:AddButton({
- _0x95v73 = "\049\65039\8419\032\1587\1581\1576\032\040\080\117\108\108\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\079\114\098", "\112\117\108\108", "\079\114\098\115") end
-})
-
-_0x90v26:AddButton({
- _0x95v73 = "\050\65039\8419\032\1575\1582\1584\032\1605\1576\1575\1588\1585\032\040\068\105\114\101\099\116\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\079\114\098", "\100\105\114\101\099\116", "\079\114\098\115") end
-})
-
-_0x90v26:AddButton({
- _0x95v73 = "\051\65039\8419\032\1578\1606\1602\1604\032\040\084\101\108\101\112\111\114\116\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\079\114\098", "\116\101\108\101\112\111\114\116", "\079\114\098\115") end
-})
-
-_0x90v26:AddButton({
- _0x95v73 = "\052\65039\8419\032\066\114\105\110\103\032\040\1575\1587\1581\1576\032\1578\1581\1578\1603\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\079\114\098", "\098\114\105\110\103", "\079\114\098\115") end
-})
-
-
-
-
-_0x91v75:AddSection({ _0x95v73 = "\071\101\109\115\032\045\032\119\111\114\107\115\112\097\099\101\046\111\114\098\070\111\108\100\101\114" })
-
-_0x91v75:AddButton({
- _0x95v73 = "\049\65039\8419\032\1587\1581\1576\032\040\080\117\108\108\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\071\101\109", "\112\117\108\108", "\071\101\109\115") end
-})
-
-_0x91v75:AddButton({
- _0x95v73 = "\050\65039\8419\032\1575\1582\1584\032\1605\1576\1575\1588\1585\032\040\068\105\114\101\099\116\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\071\101\109", "\100\105\114\101\099\116", "\071\101\109\115") end
-})
-
-_0x91v75:AddButton({
- _0x95v73 = "\051\65039\8419\032\1578\1606\1602\1604\032\040\084\101\108\101\112\111\114\116\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\071\101\109", "\116\101\108\101\112\111\114\116", "\071\101\109\115") end
-})
-
-_0x91v75:AddButton({
- _0x95v73 = "\052\65039\8419\032\066\114\105\110\103\032\040\1575\1587\1581\1576\032\1578\1581\1578\1603\041", _0x9ev24 = function() _0x73v68("\111\117\116\101\114\071\101\109", "\098\114\105\110\103", "\071\101\109\115") end
-})
-
-
-
-
-_0x92v44:AddSection({ _0x95v73 = "\067\114\121\115\116\097\108\115\032\045\032\119\111\114\107\115\112\097\099\101\046\109\097\112\067\114\121\115\116\097\108\115\070\111\108\100\101\114" })
-
-local _0x93v20 = _0x78v96()
-local _0x94v95
- _0x94v95 = _0x92v44:AddDropdown({
- _0x95v73 = "\1575\1582\1578\1585\032\1575\1604\1603\1585\1610\1587\1578\1575\1604", _0x9fv84 = _0x93v20, _0xa0v30 = _0x93v20[1] or "", _0x9ev24 = function(_0x79v89)
- _0x88v41 = _0x79v89
-    end
-})
-
-_0x92v44:AddButton({
- _0x95v73 = "\55357\56580\032\1578\1581\1583\1610\1579\032\1602\1575\1574\1605\1577\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\1575\1578", _0x9ev24 = function()
-        local _0x8bv57 = _0x78v96()
-        if _0x94v95 then
-            _0x94v95:Refresh(_0x8bv57, true)
-        end
-        _0x65v52("\067\114\121\115\116\097\108\115", "\1578\1605\032\1578\1581\1583\1610\1579\032\1575\1604\1602\1575\1574\1605\1577\032\040" .. #_0x8bv57 .. "\032\1603\1585\1610\1587\1578\1575\1604\041")
-    end
-})
-
-_0x92v44:AddSection({ _0x95v73 = "\065\099\116\105\111\110\115" })
-
-_0x92v44:AddButton({
- _0x95v73 = "\55357\56525\032\1578\1606\1602\1604\032\1573\1604\1609\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\032\1575\1604\1605\1582\1578\1575\1585", _0x9ev24 = function()
-        if not _0x88v41 then
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1575\1582\1578\1585\032\1603\1585\1610\1587\1578\1575\1604\032\1571\1608\1604\1575\1611")
-            return
-        end
-        local _0x86v71 = _0x77v76(_0x88v41)
-        if _0x86v71 then
-            _0x6av18(_0x86v71)
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1578\1605\032\1575\1604\1575\1606\1578\1602\1575\1604\032\1573\1604\1609\058\032" .. tostring(_0x88v41))
-        else
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1604\1605\032\1610\1578\1605\032\1575\1604\1593\1579\1608\1585\032\1593\1604\1609\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\032\1575\1604\1605\1582\1578\1575\1585")
-        end
-    end
-})
-
-_0x92v44:AddButton({
- _0x95v73 = "\9995\032\1575\1582\1584\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\032\1575\1604\1605\1582\1578\1575\1585\032\040\068\105\114\101\099\116\041", _0x9ev24 = function()
-        if not _0x88v41 then
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1575\1582\1578\1585\032\1603\1585\1610\1587\1578\1575\1604\032\1571\1608\1604\1575\1611")
-            return
-        end
-        local _0x86v71 = _0x77v76(_0x88v41)
-        if _0x86v71 then
-            _0x68v48(_0x86v71)
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1578\1605\032\1575\1582\1584\058\032" .. tostring(_0x88v41))
-        else
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1604\1605\032\1610\1578\1605\032\1575\1604\1593\1579\1608\1585\032\1593\1604\1609\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\032\1575\1604\1605\1582\1578\1575\1585")
-        end
-    end
-})
-
-_0x92v44:AddButton({
- _0x95v73 = "\55356\57088\032\066\114\105\110\103\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\032\1575\1604\1605\1582\1578\1575\1585", _0x9ev24 = function()
-        if not _0x88v41 then
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1575\1582\1578\1585\032\1603\1585\1610\1587\1578\1575\1604\032\1571\1608\1604\1575\1611")
-            return
-        end
-        local _0x86v71 = _0x77v76(_0x88v41)
-        if _0x86v71 then
-            _0x6bv94(_0x86v71)
-            task.wait(0.1)
-            _0x68v48(_0x86v71)
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1578\1605\032\1587\1581\1576\058\032" .. tostring(_0x88v41))
-        else
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1604\1605\032\1610\1578\1605\032\1575\1604\1593\1579\1608\1585\032\1593\1604\1609\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\032\1575\1604\1605\1582\1578\1575\1585")
-        end
-    end
-})
-
-_0x92v44:AddSection({ _0x95v73 = "\065\108\108\032\067\114\121\115\116\097\108\115" })
-
-_0x92v44:AddButton({
- _0x95v73 = "\55357\56525\032\1578\1606\1602\1604\032\1573\1604\1609\032\1580\1605\1610\1593\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\1575\1578", _0x9ev24 = function()
-        if #_0x87v74 == 0 then _0x78v96() end
-        if #_0x87v74 == 0 then
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1604\1575\032\1578\1608\1580\1583\032\1603\1585\1610\1587\1578\1575\1604\1575\1578")
-            return
-        end
-        local _0x84v63 = 0
-        for i, c in ipairs(_0x87v74) do
-            if c._0x69v10 then
-                _0x6av18(c._0x69v10)
- _0x84v63 = _0x84v63 + 1
-                task.wait(0.5)
-            end
-        end
-        _0x65v52("\067\114\121\115\116\097\108\115", "\1578\1605\032\1575\1604\1575\1606\1578\1602\1575\1604\032\1573\1604\1609\032" .. _0x84v63 .. "\032\1603\1585\1610\1587\1578\1575\1604")
-    end
-})
-
-_0x92v44:AddButton({
- _0x95v73 = "\9995\032\1575\1582\1584\032\1580\1605\1610\1593\032\1575\1604\1603\1585\1610\1587\1578\1575\1604\1575\1578\032\040\068\105\114\101\099\116\041", _0x9ev24 = function()
-        if #_0x87v74 == 0 then _0x78v96() end
-        if #_0x87v74 == 0 then
-            _0x65v52("\067\114\121\115\116\097\108\115", "\1604\1575\032\1578\1608\1580\1583\032\1603\1585\1610\1587\1578\1575\1604\1575\1578")
-            return
-        end
-        local _0x84v63 = 0
-        for i, c in ipairs(_0x87v74) do
-            if c._0x69v10 then
-                _0x68v48(c._0x69v10)
- _0x84v63 = _0x84v63 + 1
-                task.wait(0.05)
-            end
-        end
-        _0x65v52("\067\114\121\115\116\097\108\115", "\1578\1605\032\1575\1582\1584\032" .. _0x84v63 .. "\032\1603\1585\1610\1587\1578\1575\1604")
-    end
-})
-
-
-
-
-_0x7bv61:SetGradient(Color3.fromRGB(0, (0x64 + 0x64), (0x4b + 0x4b)))
-
-_0x7av44:MakeNotification({
- _0x95v73 = "\082\051\088\032\070\097\114\109\032\072\117\098", _0x9av28 = "\1578\1605\032\1578\1581\1605\1610\1604\032\1575\1604\1587\1603\1585\1576\1578\032\1576\1606\1580\1575\1581\032\9989", _0x9bv52 = 5, _0x9cv22 = "\114\098\120\097\115\115\101\116\105\100\058\047\047\052\051\056\052\052\048\051\053\051\050"
-})
-
-print("\091\082\051\088\032\070\097\114\109\032\072\117\098\093\032\076\111\097\100\101\100\032\115\117\099\099\101\115\115\102\117\108\108\121")
+ 
+                                                                                if getgenv().          
+                                                                        R3XFarmHub then pcall(function() getgenv().      
+                                                                    R3XFarmHub:Destroy();end);end local R3X=loadstring(game:       
+                                                                HttpGet(                                                                 
+                                                                                                                                           
+                                                                                                                                             
+                                                                                                                                               
+                                                                                                                                                 
+                                                    "https://raw.githubusercontent.com/aliazayduazaydu-cpu/R3X-library/refs/heads/main/Library"))  
+                                                  ();local Window=R3X:MakeWindow({Name="R3X Farm Hub",IntroEnabled=true,IntroText=                   
+                                                  "R3X Farm Hub Loaded",IntroIcon="rbxassetid://4384403532",SaveConfig=false});getgenv().R3XFarmHub=   
+                                                Window;local Players=game:GetService("Players");local TweenService=game:GetService("TweenService");      
+                                                local LocalPlayer=Players.LocalPlayer;local function getHRP() local char=LocalPlayer.Character;if  not     
+                                              char then return nil;end return char:FindFirstChild("HumanoidRootPart");end local function notify(name,        
+                                              content) R3X:MakeNotification({Name=name,Content=content,Time=3,Image="rbxassetid://4384403532"});end local    
+                                            function fireTouch(part) local hrp=getHRP();if ( not hrp or  not part) then return;end pcall(function() if         
+                                            firetouchinterest then firetouchinterest(hrp,part,0);task.wait(0.05);firetouchinterest(hrp,part,1);end end);end      
+                                          local function teleportTo(part) local hrp=getHRP();if ( not hrp or  not part) then return;end pcall(function() hrp.      
+                                          CFrame=part.CFrame + Vector3.new(0,3,0) ;end);end local function bringTo(part) local hrp=getHRP();if ( not hrp or  not     
+                                          part) then return;end pcall(function() part.CFrame=hrp.CFrame;end);end local function pullTo(part,duration) local hrp=       
+                                          getHRP();if ( not hrp or  not part) then return;end duration=duration or 0.3 ;pcall(function() local tween=TweenService:     
+                                        Create(part,TweenInfo.new(duration,Enum.EasingStyle.Linear),{CFrame=hrp.CFrame});tween:Play();tween.Completed:Wait();end);end    
+                                        local function findTarget(obj,partName) if ((obj.Name==partName) and  --[[==============================]]obj:IsA("BasePart"))     
+                                        then return obj;end local child=obj:FindFirstChild(partName --[[============================================]]);if (child and      
+                                        child:IsA("BasePart")) then return child;end return nil --[[======================================================]];end local       
+                                      function processHoops(method) local hoops=workspace:  --[[==========================================================]]FindFirstChild(    
+                                      "Hoops");if  not hoops then notify("Hoops",         --[[==============================================================]]                 
+                                      "لم يتم العثور على workspace.Hoops");return;end     --[[================================================================]]local count=0;   
+                                      for _,hoop in ipairs(hoops:GetChildren()) do if     --[[==================================================================]]hoop:IsA(      
+                                      "BasePart") then count=count + 1 ;if (method==      --[[==================================================================]]"direct") then     
+                                    fireTouch(hoop);elseif (method=="teleport") then      --[[====================================================================]]teleportTo(    
+                    hoop);task.wait(0.15);elseif (method=="bring") then bringTo(hoop);    --[[====================================================================]]task.wait(0.1);  
+              fireTouch(hoop);task.wait(0.05);end end end notify("Hoops","تمت معالجة "    --[[======================================================================]].. count   ..  
+             " حلقة" );end local function processOrbLike(partName,method,label) local     --[[======================================================================]]orbFolder=     
+          workspace:FindFirstChild("orbFolder");if  not orbFolder then notify(label,      --[[======================================================================]]               
+        "لم يتم العثور على workspace.orbFolder");return;end local count=0;for _,city in   --[[======================================================================]]ipairs(        
+        orbFolder:GetChildren()) do if (city:IsA("Folder") or city:IsA("Model")) then for --[[======================================================================]] _,obj in      
+      ipairs(city:GetChildren()) do local target=findTarget(obj,partName);if target then  --[[======================================================================]]count=count +  
+       1 ;if (method=="pull") then pullTo(target);elseif (method=="direct") then fireTouch( --[[==================================================================]]target);elseif   
+      (method=="teleport") then teleportTo(target);task.wait(0.15);elseif (method=="bring") --[[================================================================]] then bringTo(     
+    target);task.wait(0.1);fireTouch(target);task.wait(0.05);end end end end end notify(    --[[==============================================================]]label,             
+    "تمت معالجة "   .. count   .. " عنصر" );end local CrystalList={};local SelectedCrystal=   --[[==========================================================]]nil;local function   
+    collectCrystals() local folder=workspace:FindFirstChild("mapCrystalsFolder");if  not folder --[[====================================================]] then return {};end      
+    local list={};for i,obj in ipairs(folder:GetChildren()) do if obj:IsA("BasePart") then table. --[[==============================================]]insert(list,{name=obj.     
+    Name,part=obj});elseif obj:IsA("Model") then local part=obj.PrimaryPart or obj:                   --[[====================================]]FindFirstChildWhichIsA(        
+    "BasePart") ;if part then table.insert(list,{name=obj.Name,part=part});end elseif obj:IsA("Folder")   --[[========================]]then for _,sub in ipairs(obj:          
+    GetChildren()) do if sub:IsA("BasePart") then table.insert(list,{name=obj.Name   .. "/"   .. sub.Name ,part=sub});elseif sub:IsA("Model") then local part=sub.           
+  PrimaryPart or sub:FindFirstChildWhichIsA("BasePart") ;if part then table.insert(list,{name=obj.Name   .. "/"   .. sub.Name ,part=part});end end end end end return      
+  list;end local function getCrystalNames() local names={};local seen={};for i,c in ipairs(CrystalList) do local nm=c.name or ("Crystal_"   .. i) ;if  not seen[nm]      
+  then seen[nm]=true;table.insert(names,nm);end end return names;end local function findCrystalByName(name) for i,c in ipairs(CrystalList) do local nm=c.name or (         
+  "Crystal_"   .. i) ;if (nm==name) then return c.part;end end return nil;end local function refreshCrystals() CrystalList=collectCrystals();return getCrystalNames();end  
+   local MainTab=Window:MakeTab({Name="Main",Icon="home"});local HoopsTab=Window:MakeTab({Name="Hoops",Icon="circle"});local OrbsTab=Window:MakeTab({Name="Orbs",Icon=     
+  "star"});local GemsTab=Window:MakeTab({Name="Gems",Icon="diamond"});local CrystalTab=Window:MakeTab({Name="Crystals",Icon="map"});MainTab:AddSection({Name=              
+  "Information"});MainTab:AddParagraph("R3X Farm Hub","اختر التبويب المناسب لاختيار طريقة الجمع:\n• Hoops\n• Orbs\n• Gems\n• Crystals");MainTab:AddSection({Name=          
+  "Quick Farm"});MainTab:AddButton({Name="🚀 Farm All (Direct)",Callback=function() processHoops("direct");processOrbLike("outerOrb","direct","Orbs");processOrbLike(      
+  "outerGem","direct","Gems");notify("Farm","اكتمل الجمع المباشر");end});MainTab:AddButton({Name="⚡ Farm All (Teleport)",Callback=function() processHoops("teleport");     
+  processOrbLike("outerOrb","teleport","Orbs");processOrbLike("outerGem","teleport","Gems");notify("Farm","اكتمل الجمع بالتنقل");end});MainTab:AddButton({Name=            
+  "🌀 Farm All (Bring)",Callback=function() processHoops("bring");processOrbLike("outerOrb","bring","Orbs");processOrbLike("outerGem","bring","Gems");notify("Farm",       
+  "اكتمل الجمع بالـ Bring");end});HoopsTab:AddSection({Name="Hoops - workspace.Hoops"});HoopsTab:AddButton({Name="1️⃣ اخذ مباشر (Direct)",Callback=function() processHoops(  
+  "direct");end});HoopsTab:AddButton({Name="2️⃣ تنقل (Teleport)",Callback=function() processHoops("teleport");end});HoopsTab:AddButton({Name="3️⃣ Bring (اسحب تحتك)",        
+  Callback=function() processHoops("bring");end});OrbsTab:AddSection({Name="Orbs - workspace.orbFolder"});OrbsTab:AddButton({Name="1️⃣ سحب (Pull)",Callback=function()       
+  processOrbLike("outerOrb","pull","Orbs");end});OrbsTab:AddButton({Name="2️⃣ اخذ مباشر (Direct)",Callback=function() processOrbLike("outerOrb","direct","Orbs");end});      
+  OrbsTab:AddButton({Name="3️⃣ تنقل (Teleport)",Callback=function() processOrbLike("outerOrb","teleport","Orbs");end});OrbsTab:AddButton({Name="4️⃣ Bring (اسحب تحتك)",      
+  Callback=function() processOrbLike("outerOrb","bring","Orbs");end});GemsTab:AddSection({Name="Gems - workspace.orbFolder"});GemsTab:AddButton({Name="1️⃣ سحب (Pull)",      
+  Callback=function() processOrbLike("outerGem","pull","Gems");end});GemsTab:AddButton({Name="2️⃣ اخذ مباشر (Direct)",Callback=function() processOrbLike("outerGem",         
+  "direct","Gems");end});GemsTab:AddButton({Name="3️⃣ تنقل (Teleport)",Callback=function() processOrbLike("outerGem","teleport","Gems");end});GemsTab:AddButton({Name=       
+  "4️⃣ Bring (اسحب تحتك)",Callback=function() processOrbLike("outerGem","bring","Gems");end});CrystalTab:AddSection({Name="Crystals - workspace.mapCrystalsFolder"});local   
+  initialNames=refreshCrystals();local CrystalDropdown;CrystalDropdown=CrystalTab:AddDropdown({Name="اختر الكريستال",Options=initialNames,Default=initialNames[1] or "" ,    
+  Callback=function(value) SelectedCrystal=value;end});CrystalTab:AddButton({Name="🔄 تحديث قائمة الكريستالات",Callback=function() local names=refreshCrystals();if          
+  CrystalDropdown then CrystalDropdown:Refresh(names,true);end notify("Crystals","تم تحديث القائمة ("   ..  #names   .. " كريستال)" );end});CrystalTab:AddSection({Name=     
+  "Actions"});CrystalTab:AddButton({Name="📍 تنقل إلى الكريستال المختار",Callback=function() if  not SelectedCrystal then notify("Crystals","اختر كريستال أولاً");return;    
+  end local target=findCrystalByName(SelectedCrystal);if target then teleportTo(target);notify("Crystals","تم الانتقال إلى: "   .. tostring(SelectedCrystal) );else        
+  notify("Crystals","لم يتم العثور على الكريستال المختار");end end});CrystalTab:AddButton({Name="✋ اخذ الكريستال المختار (Direct)",Callback=function() if  not             
+  SelectedCrystal then notify("Crystals","اختر كريستال أولاً");return;end local target=findCrystalByName(SelectedCrystal);if target then fireTouch(target);notify(         
+    "Crystals","تم اخذ: "   .. tostring(SelectedCrystal) );else notify("Crystals","لم يتم العثور على الكريستال المختار");end end});CrystalTab:AddButton({Name=             
+    "🌀 Bring الكريستال المختار",Callback=function() if  not SelectedCrystal then notify("Crystals","اختر كريستال أولاً");return;end local target=findCrystalByName(       
+    SelectedCrystal);if target then bringTo(target);task.wait(0.1);fireTouch(target);notify("Crystals","تم سحب: "   .. tostring(SelectedCrystal) );else notify("Crystals"  
+    ,"لم يتم العثور على الكريستال المختار");end end});CrystalTab:AddSection({Name="All Crystals"});CrystalTab:AddButton({Name="📍 تنقل إلى جميع الكريستالات",Callback=     
+      function() if ( #CrystalList==0) then refreshCrystals();end if ( #CrystalList==0) then notify("Crystals","لا توجد كريستالات");return;end local count=0;for i,c in  
+       ipairs(CrystalList) do if c.part then teleportTo(c.part);count=count + 1 ;task.wait(0.5);end end notify("Crystals","تم الانتقال إلى "   .. count   .. " كريستال"  
+       );end});CrystalTab:AddButton({Name="✋ اخذ جميع الكريستالات (Direct)",Callback=function() if ( #CrystalList==0) then refreshCrystals();end if ( #CrystalList==0)   
+        then notify("Crystals","لا توجد كريستالات");return;end local count=0;for i,c in ipairs(CrystalList) do if c.part then fireTouch(c.part);count=count + 1 ;task.   
+        wait(0.05);end end notify("Crystals","تم اخذ "   .. count   .. " كريستال" );end});Window:SetGradient(Color3.fromRGB(0,200,150));R3X:MakeNotification({Name=      
+        "R3X Farm Hub",Content="تم تحميل السكربت بنجاح ✅",Time=5,Image="rbxassetid://4384403532"});print("[R3X Farm Hub] Loaded successfully");
