@@ -1,0 +1,644 @@
+--[[
+    R3X Hub - Piggy (FIXED + AUTO REFRESH)
+    - Item ESP (works with Tools/Models/Parts)
+    - Piggy ESP + Fling/Freeze/Kill
+    - Player ESP
+    - Speed, Fly (Mobile), Noclip, AntiVoid, Float
+    - TP Tool
+    - Auto Speed near bot
+    - 3D View bot + Bot Distance
+    - Auto refresh for ESP + Piggy dropdown
+]]
+
+local R3X = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/aliazayduazaydu-cpu/R3X-library/refs/heads/main/Library"
+))()
+
+local Players          = game:GetService("Players")
+local RunService       = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace        = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera      = Workspace.CurrentCamera
+
+local Window = R3X:MakeWindow({
+    Name         = "R3X Hub - Piggy",
+    IntroEnabled = true,
+    IntroText    = "Welcome to R3X Hub",
+    SaveConfig   = false
+})
+Window:SetGradient(Color3.fromRGB(0, 200, 150))
+
+-- ============================
+-- HELPERS
+-- ============================
+local function getHRP()
+    local c = LocalPlayer.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+local function getHum()
+    local c = LocalPlayer.Character
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+local function getMoveVector()
+    local ok, mv = pcall(function()
+        local pm = LocalPlayer.PlayerScripts:FindFirstChild("PlayerModule")
+        if not pm then return Vector3.new(0,0,0) end
+        return require(pm):GetControls():GetMoveVector()
+    end)
+    return (ok and mv) or Vector3.new(0,0,0)
+end
+
+-- ============================
+-- ESP CORE
+-- ============================
+local ESP = {
+    ItemsEnabled   = false,
+    NPCEnabled     = false,
+    PlayersEnabled = false,
+    Show3DBot      = false,
+    ShowDistance   = false,
+    ItemObjects    = {},
+    NPCObjects     = {},
+    PlayerObjects  = {},
+}
+
+-- Finds the best BasePart to attach ESP to, works for Tool/Model/Part/Accessory
+local function findAdornee(target)
+    if not target or not target.Parent then return nil end
+    if target:IsA("BasePart") then return target end
+    if target:IsA("Tool") then
+        return target:FindFirstChild("Handle")
+            or target:FindFirstChildWhichIsA("BasePart")
+    end
+    if target:IsA("Model") then
+        return target:FindFirstChild("HumanoidRootPart")
+            or target:FindFirstChild("Head")
+            or target:FindFirstChildWhichIsA("BasePart")
+    end
+    -- Accessory, generic instance
+    return target:FindFirstChildWhichIsA("BasePart")
+        or target:FindFirstChild("Handle")
+end
+
+local function destroyAll(objs)
+    if not objs then return end
+    for _, o in ipairs(objs) do
+        if o and o.Parent then pcall(function() o:Destroy() end) end
+    end
+end
+
+local function drawESP(target, color, labelText)
+    local objs = {}
+    local adornee = findAdornee(target)
+    if not adornee then return objs end
+
+    -- Highlight
+    local okH, h = pcall(function()
+        local highlight = Instance.new("Highlight")
+        highlight.FillColor            = color
+        highlight.OutlineColor         = color
+        highlight.FillTransparency     = 0.55
+        highlight.OutlineTransparency  = 0
+        highlight.Adornee              = adornee
+        highlight.Parent               = adornee
+        return highlight
+    end)
+    if okH and h then table.insert(objs, h) end
+
+    -- Billboard name
+    if labelText then
+        local bg = Instance.new("BillboardGui")
+        bg.Adornee     = adornee
+        bg.Size        = UDim2.new(0, 200, 0, 50)
+        bg.StudsOffset = Vector3.new(0, 3, 0)
+        bg.AlwaysOnTop = true
+        bg.Parent      = adornee
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size                   = UDim2.new(1, 0, 1, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.TextColor3             = color
+        lbl.TextStrokeTransparency = 0
+        lbl.Text                   = labelText
+        lbl.Font                   = Enum.Font.GothamBold
+        lbl.TextScaled             = true
+        lbl.Parent                 = bg
+
+        table.insert(objs, bg)
+    end
+
+    return objs
+end
+
+-- ============================
+-- AUTO ESP UPDATE (runs every frame)
+-- ============================
+local function updateESP()
+    -- ---- ITEMS (auto refresh) ----
+    if ESP.ItemsEnabled then
+        local folder = Workspace:FindFirstChild("ItemFolder")
+        if folder then
+            -- cleanup dead references
+            for target, objs in pairs(ESP.ItemObjects) do
+                if not target or not target.Parent or target.Parent ~= folder then
+                    destroyAll(objs)
+                    ESP.ItemObjects[target] = nil
+                end
+            end
+            -- add new
+            for _, item in ipairs(folder:GetChildren()) do
+                if not ESP.ItemObjects[item] then
+                    local objs = drawESP(item, Color3.fromRGB(0, 255, 0), item.Name)
+                    if #objs > 0 then
+                        ESP.ItemObjects[item] = objs
+                    end
+                end
+            end
+        end
+    end
+
+    -- ---- PIGGY NPC (auto refresh) ----
+    if ESP.NPCEnabled or ESP.Show3DBot or ESP.ShowDistance then
+        local folder = Workspace:FindFirstChild("PiggyNPC")
+        if folder then
+            for target, objs in pairs(ESP.NPCObjects) do
+                if not target or not target.Parent or target.Parent ~= folder then
+                    destroyAll(objs)
+                    ESP.NPCObjects[target] = nil
+                end
+            end
+            for _, npc in ipairs(folder:GetChildren()) do
+                if npc:IsA("Model") and not ESP.NPCObjects[npc] then
+                    local color = ESP.Show3DBot
+                        and Color3.fromRGB(255, 0, 0)
+                        or  Color3.fromRGB(255, 150, 0)
+                    local objs = drawESP(npc, color, npc.Name)
+                    if #objs > 0 then
+                        ESP.NPCObjects[npc] = objs
+                    end
+                end
+            end
+        end
+    end
+
+    -- ---- PLAYERS (auto refresh) ----
+    if ESP.PlayersEnabled then
+        for target, objs in pairs(ESP.PlayerObjects) do
+            if not target or not target.Parent then
+                destroyAll(objs)
+                ESP.PlayerObjects[target] = nil
+            end
+        end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and plr.Character and not ESP.PlayerObjects[plr.Character] then
+                local objs = drawESP(plr.Character, Color3.fromRGB(0, 150, 255), plr.Name)
+                if #objs > 0 then
+                    ESP.PlayerObjects[plr.Character] = objs
+                end
+            end
+        end
+    end
+end
+
+local function updateDistances()
+    if not ESP.ShowDistance then return end
+    local hrp = getHRP()
+    if not hrp then return end
+    for target, objs in pairs(ESP.NPCObjects) do
+        if target.Parent then
+            local nhrp = target:FindFirstChild("HumanoidRootPart")
+            if nhrp then
+                local dist = (nhrp.Position - hrp.Position).Magnitude
+                for _, o in ipairs(objs) do
+                    if o:IsA("BillboardGui") then
+                        local lbl = o:FindFirstChildOfClass("TextLabel")
+                        if lbl then
+                            lbl.Text = string.format("%s [%.0fm]", target.Name, dist)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- ============================
+-- TAB: ITEM ESP
+-- ============================
+local ItemTab = Window:MakeTab({ Name = "Item ESP", Icon = "box" })
+ItemTab:AddSection({ Name = "Items (Auto Refresh)" })
+
+ItemTab:AddToggle({
+    Name = "Item ESP",
+    Default = false,
+    Flag = "ItemESP",
+    Callback = function(v)
+        ESP.ItemsEnabled = v
+        if not v then
+            for t, objs in pairs(ESP.ItemObjects) do destroyAll(objs) end
+            ESP.ItemObjects = {}
+        end
+    end
+})
+
+-- ============================
+-- TAB: PIGGY NPC
+-- ============================
+local NPCTab = Window:MakeTab({ Name = "Piggy NPC", Icon = "skull" })
+NPCTab:AddSection({ Name = "ESP (Auto Refresh)" })
+
+NPCTab:AddToggle({
+    Name = "Piggy ESP",
+    Default = false,
+    Flag = "NPCESP",
+    Callback = function(v)
+        ESP.NPCEnabled = v
+        if not v then
+            for t, objs in pairs(ESP.NPCObjects) do destroyAll(objs) end
+            ESP.NPCObjects = {}
+        end
+    end
+})
+
+NPCTab:AddToggle({
+    Name = "3D View Bot (Red Highlight)",
+    Default = false,
+    Callback = function(v) ESP.Show3DBot = v end
+})
+
+NPCTab:AddToggle({
+    Name = "Show Bot Distance",
+    Default = false,
+    Callback = function(v) ESP.ShowDistance = v end
+})
+
+NPCTab:AddSection({ Name = "Actions" })
+
+local selectedNPC = nil
+local piggyDropdown
+
+piggyDropdown = NPCTab:AddDropdown({
+    Name    = "Select Piggy",
+    Options = {},
+    Default = "",
+    Callback = function(v) selectedNPC = v end
+})
+
+local function refreshPiggyList()
+    local opts = {}
+    local folder = Workspace:FindFirstChild("PiggyNPC")
+    if folder then
+        for _, m in ipairs(folder:GetChildren()) do
+            if m:IsA("Model") then
+                table.insert(opts, m.Name)
+            end
+        end
+    end
+    pcall(function()
+        if piggyDropdown and piggyDropdown.Refresh then
+            piggyDropdown:Refresh(opts, true)
+        end
+    end)
+end
+
+local function findSelectedPiggy()
+    if not selectedNPC then return nil end
+    local folder = Workspace:FindFirstChild("PiggyNPC")
+    if not folder then return nil end
+    for _, m in ipairs(folder:GetChildren()) do
+        if m:IsA("Model") and m.Name == selectedNPC then
+            return m
+        end
+    end
+    return nil
+end
+
+NPCTab:AddButton({
+    Name = "Fling Piggy",
+    Callback = function()
+        local npc = findSelectedPiggy()
+        if not npc then return end
+        task.spawn(function()
+            for i = 1, 20 do
+                for _, p in ipairs(npc:GetDescendants()) do
+                    if p:IsA("BasePart") and not p.Anchored then
+                        p.AssemblyLinearVelocity = Vector3.new(
+                            math.random(-800, 800),
+                            math.random(400, 800),
+                            math.random(-800, 800)
+                        )
+                    end
+                end
+                RunService.Heartbeat:Wait()
+            end
+        end)
+    end
+})
+
+local frozenParts = {}
+NPCTab:AddButton({
+    Name = "Freeze Piggy",
+    Callback = function()
+        local npc = findSelectedPiggy()
+        if not npc then return end
+        local hum = npc:FindFirstChildOfClass("Humanoid")
+        if hum then hum.WalkSpeed = 0; hum.JumpPower = 0 end
+        frozenParts[npc] = frozenParts[npc] or {}
+        for _, p in ipairs(npc:GetDescendants()) do
+            if p:IsA("BasePart") and not p.Anchored then
+                p.Anchored = true
+                table.insert(frozenParts[npc], p)
+            end
+        end
+    end
+})
+
+NPCTab:AddButton({
+    Name = "Unfreeze Piggy",
+    Callback = function()
+        local npc = findSelectedPiggy()
+        if not npc then return end
+        local hum = npc:FindFirstChildOfClass("Humanoid")
+        if hum then hum.WalkSpeed = 16; hum.JumpPower = 50 end
+        if frozenParts[npc] then
+            for _, p in ipairs(frozenParts[npc]) do
+                if p and p.Parent then p.Anchored = false end
+            end
+            frozenParts[npc] = nil
+        end
+    end
+})
+
+NPCTab:AddButton({
+    Name = "Kill Piggy",
+    Callback = function()
+        local npc = findSelectedPiggy()
+        if not npc then return end
+        local hum = npc:FindFirstChildOfClass("Humanoid")
+        if hum then hum.Health = 0 end
+    end
+})
+
+-- ============================
+-- TAB: PLAYER ESP
+-- ============================
+local PlayerTab = Window:MakeTab({ Name = "Player ESP", Icon = "user" })
+PlayerTab:AddSection({ Name = "Players (Auto Refresh)" })
+
+PlayerTab:AddToggle({
+    Name = "Player ESP",
+    Default = false,
+    Flag = "PlayerESP",
+    Callback = function(v)
+        ESP.PlayersEnabled = v
+        if not v then
+            for t, objs in pairs(ESP.PlayerObjects) do destroyAll(objs) end
+            ESP.PlayerObjects = {}
+        end
+    end
+})
+
+-- ============================
+-- TAB: MOVEMENT
+-- ============================
+local MoveTab = Window:MakeTab({ Name = "Movement", Icon = "run" })
+MoveTab:AddSection({ Name = "Speed" })
+
+local speedValue = 16
+MoveTab:AddSlider({
+    Name = "Walk Speed", Min = 16, Max = 500, Default = 16, Increment = 1,
+    ValueName = " Spd",
+    Callback = function(v)
+        speedValue = v
+        local hum = getHum()
+        if hum then hum.WalkSpeed = v end
+    end
+})
+
+MoveTab:AddSection({ Name = "Fly (Mobile)" })
+local flyEnabled = false
+local flySpeed   = 60
+local flyConn, flyBV, flyGyro
+
+local function startFly()
+    local hrp = getHRP()
+    if not hrp then return end
+    flyBV = Instance.new("BodyVelocity")
+    flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    flyBV.Velocity = Vector3.new(0,0,0)
+    flyBV.Parent   = hrp
+    flyGyro = Instance.new("BodyGyro")
+    flyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+    flyGyro.P = 9e4
+    flyGyro.Parent = hrp
+
+    flyConn = RunService.Heartbeat:Connect(function()
+        if not flyEnabled then return end
+        local h = getHRP()
+        if not h then return end
+        local cam = Camera.CFrame
+        local mv  = getMoveVector()
+        local dir = cam:VectorToWorldSpace(Vector3.new(mv.X, 0, mv.Z))
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+            dir = dir + Vector3.new(0, 1, 0)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+            dir = dir - Vector3.new(0, 1, 0)
+        end
+        flyBV.Velocity = dir * flySpeed
+        flyGyro.CFrame = cam
+    end)
+end
+
+local function stopFly()
+    if flyConn then flyConn:Disconnect(); flyConn = nil end
+    if flyBV   then flyBV:Destroy();      flyBV   = nil end
+    if flyGyro then flyGyro:Destroy();    flyGyro = nil end
+end
+
+MoveTab:AddToggle({
+    Name = "Fly",
+    Default = false,
+    Callback = function(v)
+        flyEnabled = v
+        if v then startFly() else stopFly() end
+    end
+})
+
+MoveTab:AddSlider({
+    Name = "Fly Speed", Min = 20, Max = 400, Default = 60, Increment = 1,
+    Callback = function(v) flySpeed = v end
+})
+
+MoveTab:AddSection({ Name = "Physics" })
+
+local noclipEnabled = false
+RunService.Stepped:Connect(function()
+    if not noclipEnabled then return end
+    local c = LocalPlayer.Character
+    if not c then return end
+    for _, p in ipairs(c:GetDescendants()) do
+        if p:IsA("BasePart") then p.CanCollide = false end
+    end
+end)
+
+MoveTab:AddToggle({
+    Name = "Noclip",
+    Default = false,
+    Callback = function(v) noclipEnabled = v end
+})
+
+local antiVoidEnabled = false
+RunService.Heartbeat:Connect(function()
+    if not antiVoidEnabled then return end
+    local hrp = getHRP()
+    if hrp and hrp.Position.Y < -50 then
+        hrp.CFrame   = CFrame.new(0, 50, 0)
+        hrp.Velocity = Vector3.new(0,0,0)
+    end
+end)
+
+MoveTab:AddToggle({
+    Name = "Anti Void",
+    Default = false,
+    Callback = function(v) antiVoidEnabled = v end
+})
+
+local floatEnabled = false
+local floatPart    = nil
+RunService.Heartbeat:Connect(function()
+    if not floatEnabled then
+        if floatPart then floatPart:Destroy(); floatPart = nil end
+        return
+    end
+    local hrp = getHRP()
+    if not hrp then return end
+    if not (floatPart and floatPart.Parent) then
+        floatPart = Instance.new("Part")
+        floatPart.Name         = "R3X_FloatBlock"
+        floatPart.Size         = Vector3.new(6, 1, 6)
+        floatPart.Anchored     = true
+        floatPart.CanCollide   = true
+        floatPart.Transparency = 0.5
+        floatPart.Color        = Color3.fromRGB(0, 200, 255)
+        floatPart.Material     = Enum.Material.ForceField
+        floatPart.Parent       = Workspace
+    end
+    floatPart.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y - 3.5, hrp.Position.Z)
+end)
+
+MoveTab:AddToggle({
+    Name = "Float (Block Under Player)",
+    Default = false,
+    Callback = function(v) floatEnabled = v end
+})
+
+-- ============================
+-- TAB: TP TOOL
+-- ============================
+local ToolTab = Window:MakeTab({ Name = "TP Tool", Icon = "map" })
+ToolTab:AddSection({ Name = "Teleport" })
+
+ToolTab:AddButton({
+    Name = "Give TP Tool",
+    Callback = function()
+        local bp = LocalPlayer:FindFirstChild("Backpack")
+        if not bp then return end
+        local existing = bp:FindFirstChild("R3X_TPTool")
+        if existing then existing:Destroy() end
+
+        local tool = Instance.new("Tool")
+        tool.Name           = "R3X_TPTool"
+        tool.RequiresHandle = false
+        tool.CanBeDropped   = false
+        tool.ToolTip        = "Click to teleport"
+        tool.Parent         = bp
+
+        tool.Activated:Connect(function()
+            local hit = LocalPlayer:GetMouse().Hit
+            if hit then
+                local hrp = getHRP()
+                if hrp then
+                    hrp.CFrame = CFrame.new(hit.Position + Vector3.new(0, 5, 0))
+                end
+            end
+        end)
+    end
+})
+
+-- ============================
+-- TAB: AUTO SPEED
+-- ============================
+local AutoSpeedTab = Window:MakeTab({ Name = "Auto Speed", Icon = "zap" })
+AutoSpeedTab:AddSection({ Name = "Auto Speed Near Bot" })
+
+local autoSpeedEnabled  = false
+local autoSpeedDistance = 50
+local autoSpeedValue    = 80
+
+AutoSpeedTab:AddToggle({
+    Name = "Auto Speed Near Bot",
+    Default = false,
+    Callback = function(v) autoSpeedEnabled = v end
+})
+
+AutoSpeedTab:AddSlider({
+    Name = "Detection Distance",
+    Min = 5, Max = 200, Default = 50, Increment = 1, ValueName = " m",
+    Callback = function(v) autoSpeedDistance = v end
+})
+
+AutoSpeedTab:AddSlider({
+    Name = "Speed When Near",
+    Min = 20, Max = 300, Default = 80, Increment = 1,
+    Callback = function(v) autoSpeedValue = v end
+})
+
+RunService.Heartbeat:Connect(function()
+    if not autoSpeedEnabled then return end
+    local hrp = getHRP()
+    local hum = getHum()
+    if not hrp or not hum then return end
+
+    local folder = Workspace:FindFirstChild("PiggyNPC")
+    if not folder then return end
+
+    local near = false
+    for _, npc in ipairs(folder:GetChildren()) do
+        if npc:IsA("Model") then
+            local nhrp = npc:FindFirstChild("HumanoidRootPart")
+            if nhrp and (nhrp.Position - hrp.Position).Magnitude <= autoSpeedDistance then
+                near = true
+                break
+            end
+        end
+    end
+    hum.WalkSpeed = near and autoSpeedValue or speedValue
+end)
+
+-- ============================
+-- AUTO LOOPS
+-- ============================
+RunService.Heartbeat:Connect(function()
+    pcall(updateESP)
+    pcall(updateDistances)
+end)
+
+-- Auto refresh piggy dropdown every 2 seconds
+task.spawn(function()
+    while true do
+        task.wait(2)
+        pcall(refreshPiggyList)
+    end
+end)
+
+R3X:MakeNotification({
+    Name    = "R3X",
+    Content = "Piggy Hub (Fixed) loaded!",
+    Image   = "rbxassetid://4384403532",
+    Time    = 5
+})
+
+print("[R3X Hub] Loaded - Fixed ESP + Auto Refresh")
