@@ -1,0 +1,1075 @@
+--[[
+    ═══════════════════════════════════════════════
+    R3X COMBAT HUB v3
+    Hitbox Fix + Box Selection + Weld Target
+    ═══════════════════════════════════════════════
+]]
+
+local R3X = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/aliazayduazaydu-cpu/R3X-library/refs/heads/main/Library"
+))()
+
+local Players           = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService        = game:GetService("RunService")
+local LP                = Players.LocalPlayer
+
+-- ═════════════════════════ STATE ═════════════════════════
+local State = {
+    Target        = nil,
+    SpawnPos      = Vector3.new(0, 100, 0),
+    SpamEnabled   = false,
+    HitboxOn      = false,
+    HitboxSize    = 15,
+    HitboxMode    = "HRP + Extra Part",
+    ReachOn       = false,
+    ReachSize     = 15,
+    ESPOn         = false,
+    InvisOn       = false,
+    InvisCleanup  = nil,
+    OriginalCFrame = nil,
+    WeldOn        = false,
+    WeldRadius    = 30,
+}
+
+local OriginalSizes = {}   -- [part] = originalSize (for AllParts reset)
+
+-- ═════════════════════════ HELPERS ═════════════════════════
+local function Child(Parent, Name)
+    if Parent then return Parent:FindFirstChild(Name) end
+    return nil
+end
+local function Root(M) return Child(M, "HumanoidRootPart") end
+local function Hum(M)  return Child(M, "Humanoid") end
+
+local function GetTargetPlayer()
+    if State.Target and State.Target.Parent then
+        return State.Target
+    end
+    return nil
+end
+
+local function attach(Part, TargetPart)
+    if not Part then return end
+    local target = TargetPart or Part
+    if InstanceHandle and InstanceHandle.new then
+        local ok = pcall(sethiddenproperty, Part, 'PhysicsRepRootRef',
+            InstanceHandle.new(target))
+        if ok then return end
+    end
+    pcall(sethiddenproperty, Part, 'PhysicsRepRootRef', target)
+end
+
+-- ═════════════════════════ BOX SYSTEM ═════════════════════════
+local Boxes = {
+    { Name = "Super",   Event = "SpawnSuperBlock",   Enabled = false },
+    { Name = "Diamond", Event = "SpawnDiamondBlock", Enabled = false },
+    { Name = "Rainbow", Event = "SpawnRainbowBlock", Enabled = false },
+    { Name = "Galaxy",  Event = "SpawnGalaxyBlock",  Enabled = false },
+}
+
+local function FireSelectedBoxes()
+    local fired = {}
+    for _, box in ipairs(Boxes) do
+        if box.Enabled then
+            local ev = ReplicatedStorage:FindFirstChild(box.Event)
+            if ev and ev:IsA("RemoteEvent") then
+                pcall(function() ev:FireServer() end)
+                table.insert(fired, box.Name)
+            end
+        end
+    end
+    return fired
+end
+
+-- ═════════════════════════ HITBOX (FIX) ═════════════════════════
+local function ApplyHitbox()
+    local size = State.HitboxSize
+    local mode = State.HitboxMode
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP and plr.Character then
+            local char = plr.Character
+            local hrp  = Root(char)
+
+            -- ── Method 1: Expand HRP ──
+            if hrp and (mode == "HRP Only" or mode == "HRP + Extra Part"
+                        or mode == "All Parts" or mode == "All Methods") then
+                if mode ~= "All Parts" then
+                    hrp.Size = Vector3.new(size, size, size)
+                end
+            end
+
+            -- ── Method 2: Extra welded hitbox (Touched-friendly) ──
+            if hrp and (mode == "HRP + Extra Part" or mode == "All Methods") then
+                local hitbox = char:FindFirstChild("R3X_Hitbox")
+                if not hitbox then
+                    hitbox = Instance.new("Part")
+                    hitbox.Name         = "R3X_Hitbox"
+                    hitbox.CanCollide   = false
+                    hitbox.Massless     = true
+                    hitbox.Transparency = 1
+                    hitbox.Anchored     = false
+                    hitbox.CFrame       = hrp.CFrame
+                    hitbox.Parent       = char
+
+                    local weld = Instance.new("WeldConstraint")
+                    weld.Part0  = hrp
+                    weld.Part1  = hitbox
+                    weld.Parent = hitbox
+                end
+                hitbox.Size         = Vector3.new(size, size, size)
+                hitbox.Transparency = 1
+            end
+
+            -- ── Method 3: Expand ALL body parts ──
+            if mode == "All Parts" or mode == "All Methods" then
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart")
+                        and part.Name ~= "R3X_Hitbox"
+                        and part.Name ~= "HumanoidRootPart" then
+                        if not OriginalSizes[part] then
+                            OriginalSizes[part] = part.Size
+                        end
+                        part.Size         = Vector3.new(size, size, size)
+                        part.Transparency = 1
+                        part.CanCollide   = false
+                    end
+                end
+                if hrp then
+                    hrp.Size = Vector3.new(size, size, size)
+                end
+            end
+        end
+    end
+end
+
+local function ResetHitbox()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP and plr.Character then
+            local char = plr.Character
+            local hrp  = Root(char)
+
+            if hrp then
+                hrp.Size = Vector3.new(2, 2, 1)
+            end
+
+            local hb = char:FindFirstChild("R3X_Hitbox")
+            if hb then hb:Destroy() end
+        end
+    end
+
+    -- Restore original sizes
+    for part, origSize in pairs(OriginalSizes) do
+        if part and part.Parent then
+            pcall(function() part.Size = origSize end)
+        end
+    end
+    table.clear(OriginalSizes)
+end
+
+-- ═════════════════════════ REACH ═════════════════════════
+local function ApplyReach()
+    local char = LP.Character
+    if not char then return end
+    local tool = char:FindFirstChildOfClass("Tool")
+    if not tool then return end
+    local handle = tool:FindFirstChild("Handle")
+    if not handle then return end
+
+    local existing = handle:FindFirstChild("R3X_ReachBox")
+    if existing then
+        existing.Size = Vector3.new(State.ReachSize, State.ReachSize, State.ReachSize)
+        return
+    end
+
+    local reachBox = Instance.new("Part")
+    reachBox.Name         = "R3X_ReachBox"
+    reachBox.Size         = Vector3.new(State.ReachSize, State.ReachSize, State.ReachSize)
+    reachBox.Transparency = 1
+    reachBox.CanCollide   = false
+    reachBox.Massless     = true
+    reachBox.Anchored     = false
+    reachBox.CFrame       = handle.CFrame
+    reachBox.Parent       = handle
+
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0  = handle
+    weld.Part1  = reachBox
+    weld.Parent = reachBox
+end
+
+local function ResetReach()
+    local char = LP.Character
+    if not char then return end
+    for _, tool in ipairs(char:GetChildren()) do
+        if tool:IsA("Tool") then
+            local handle = tool:FindFirstChild("Handle")
+            if handle then
+                local rb = handle:FindFirstChild("R3X_ReachBox")
+                if rb then rb:Destroy() end
+            end
+        end
+    end
+end
+
+-- ═════════════════════════ ESP ═════════════════════════
+local ESPConnections = {}
+
+local function CreateESP(plr)
+    local function setup(char)
+        if not char then return end
+        local head = char:FindFirstChild("Head") or Root(char)
+        if not head then return end
+        if char:FindFirstChild("R3X_Highlight") then return end
+
+        local hl = Instance.new("Highlight")
+        hl.Name               = "R3X_Highlight"
+        hl.FillColor          = Color3.fromRGB(255, 40, 40)
+        hl.OutlineColor       = Color3.fromRGB(255, 255, 255)
+        hl.FillTransparency   = 0.5
+        hl.OutlineTransparency = 0
+        hl.Adornee            = char
+        hl.Parent             = char
+
+        local bb = Instance.new("BillboardGui")
+        bb.Name        = "R3X_ESP"
+        bb.Adornee     = head
+        bb.Size        = UDim2.new(0, 200, 0, 60)
+        bb.StudsOffset = Vector3.new(0, 3, 0)
+        bb.AlwaysOnTop = true
+        bb.Parent      = char
+
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Size                   = UDim2.new(1, 0, 0.5, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.TextColor3             = Color3.fromRGB(255, 255, 255)
+        nameLabel.TextStrokeTransparency = 0
+        nameLabel.Font                   = Enum.Font.GothamBold
+        nameLabel.TextScaled             = true
+        nameLabel.Text                   = plr.Name
+        nameLabel.Parent                 = bb
+
+        local hpLabel = Instance.new("TextLabel")
+        hpLabel.Size                   = UDim2.new(1, 0, 0.5, 0)
+        hpLabel.Position               = UDim2.new(0, 0, 0.5, 0)
+        hpLabel.BackgroundTransparency = 1
+        hpLabel.TextColor3             = Color3.fromRGB(0, 255, 100)
+        hpLabel.TextStrokeTransparency = 0
+        hpLabel.Font                   = Enum.Font.Gotham
+        hpLabel.TextScaled             = true
+        hpLabel.Text                   = "HP"
+        hpLabel.Parent                 = bb
+
+        local conn
+        conn = RunService.RenderStepped:Connect(function()
+            if not State.ESPOn or not char or not char.Parent then
+                conn:Disconnect()
+                ESPConnections[char] = nil
+                return
+            end
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                hpLabel.Text = string.format("HP: %d / %d",
+                    math.floor(hum.Health), math.floor(hum.MaxHealth))
+            end
+            local myChar = LP.Character
+            if myChar then
+                local myHrp = Root(myChar)
+                local thrp  = Root(char)
+                if myHrp and thrp then
+                    local dist = (myHrp.Position - thrp.Position).Magnitude
+                    nameLabel.Text = string.format("%s [%dm]", plr.Name, math.floor(dist))
+                end
+            end
+        end)
+        ESPConnections[char] = conn
+    end
+
+    if plr.Character then setup(plr.Character) end
+    plr.CharacterAdded:Connect(function(c)
+        if State.ESPOn then
+            task.wait(0.5)
+            setup(c)
+        end
+    end)
+end
+
+local function EnableESP()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then CreateESP(plr) end
+    end
+end
+
+local function DisableESP()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr.Character then
+            local hl = plr.Character:FindFirstChild("R3X_Highlight")
+            local bb = plr.Character:FindFirstChild("R3X_ESP")
+            if hl then hl:Destroy() end
+            if bb then bb:Destroy() end
+        end
+    end
+    for char, conn in pairs(ESPConnections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    table.clear(ESPConnections)
+end
+
+-- ═════════════════════════ NEARBY WELD ═════════════════════════
+local function WeldNearbyParts()
+    if not State.WeldOn then return end
+    local char = LP.Character
+    if not char then return end
+    local hrp = Root(char)
+    if not hrp then return end
+
+    local params = OverlapParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {char}
+
+    local parts = workspace:GetPartBoundsInRadius(hrp.Position, State.WeldRadius, params)
+    for _, obj in ipairs(parts) do
+        if obj:IsA("BasePart") and obj.Parent then
+            local alreadyWelded = false
+            for _, w in ipairs(hrp:GetChildren()) do
+                if w:IsA("WeldConstraint") and w.Part1 == obj then
+                    alreadyWelded = true
+                    break
+                end
+            end
+            if not alreadyWelded then
+                obj.Anchored = false
+                local weld = Instance.new("WeldConstraint")
+                weld.Part0  = hrp
+                weld.Part1  = obj
+                weld.Parent = hrp
+            end
+        end
+    end
+end
+
+local function CleanupWelds()
+    local char = LP.Character
+    if not char then return end
+    local hrp = Root(char)
+    if not hrp then return end
+    for _, w in ipairs(hrp:GetChildren()) do
+        if w:IsA("WeldConstraint") then w:Destroy() end
+    end
+end
+
+-- ═════════════════════════ INVISIBILITY ═════════════════════════
+local function SetupInvisibility()
+    local char = LP.Character
+    if not char then return end
+    local hrp = Root(char)
+    if not hrp then return end
+
+    State.OriginalCFrame = hrp.CFrame
+    local farPosition = Vector3.new(0, 2000, 0)
+
+    hrp.Anchored = true
+    hrp.CFrame   = CFrame.new(farPosition)
+
+    local platform = Instance.new("Part")
+    platform.Name         = "R3X_Platform"
+    platform.Size         = Vector3.new(30, 1, 30)
+    platform.Anchored     = true
+    platform.CanCollide   = true
+    platform.Transparency = 1
+    platform.Position     = farPosition - Vector3.new(0, 3, 0)
+    platform.Parent       = workspace
+
+    local decoy = Instance.new("Part")
+    decoy.Name         = "R3X_Decoy"
+    decoy.Size         = Vector3.new(4, 6, 4)
+    decoy.Anchored     = true
+    decoy.CanCollide   = false
+    decoy.Transparency = 1
+    decoy.Position     = State.OriginalCFrame.Position
+    decoy.Parent       = workspace
+
+    local camera = workspace.CurrentCamera
+    camera.CameraType = Enum.CameraType.Scriptable
+
+    local camConn
+    camConn = RunService.RenderStepped:Connect(function()
+        if not State.InvisOn then
+            camConn:Disconnect()
+            return
+        end
+        if camera.CameraType ~= Enum.CameraType.Scriptable then
+            camera.CameraType = Enum.CameraType.Scriptable
+        end
+        local target = GetTargetPlayer()
+        if target and target.Character then
+            local tHrp = Root(target.Character)
+            if tHrp then
+                camera.CFrame = CFrame.new(farPosition, tHrp.Position)
+            end
+        end
+    end)
+
+    State.InvisCleanup = function()
+        camConn:Disconnect()
+        camera.CameraType = Enum.CameraType.Custom
+        platform:Destroy()
+        decoy:Destroy()
+        if LP.Character then
+            local h = Root(LP.Character)
+            if h and State.OriginalCFrame then
+                h.Anchored = false
+                h.CFrame   = State.OriginalCFrame
+            end
+        end
+    end
+end
+
+-- ═════════════════════════ TP TOOL ═════════════════════════
+local function CreateTPTool()
+    if LP.Backpack:FindFirstChild("R3X TP Tool") then return end
+    if LP.Character and LP.Character:FindFirstChild("R3X TP Tool") then return end
+
+    local tool = Instance.new("Tool")
+    tool.Name           = "R3X TP Tool"
+    tool.RequiresHandle = false
+    tool.CanBeDropped   = false
+    tool.ToolTip        = "Click to teleport"
+
+    tool.Activated:Connect(function()
+        local mouse  = LP:GetMouse()
+        local target = mouse.Target
+        if not target then return end
+        local char = LP.Character
+        if not char then return end
+        local hrp = Root(char)
+        if not hrp then return end
+
+        local targetPlayer = nil
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LP and plr.Character and target:IsDescendantOf(plr.Character) then
+                targetPlayer = plr
+                break
+            end
+        end
+
+        if targetPlayer and targetPlayer.Character then
+            local tHrp = Root(targetPlayer.Character)
+            if tHrp then
+                hrp.CFrame = tHrp.CFrame * CFrame.new(0, 0, -4)
+            end
+        elseif target:IsA("BasePart") then
+            hrp.CFrame = CFrame.new(target.Position + Vector3.new(0, 4, 0))
+        end
+    end)
+
+    tool.Parent = LP.Backpack
+end
+
+-- ═════════════════════════ WELD FEATURES ═════════════════════════
+local function CreateMoveFeature(tab, name, offset, isFling)
+    local conn = nil
+    local savedCF = nil
+    tab:AddToggle({
+        Name = name,
+        Default = false,
+        Callback = function(enabled)
+            if conn then conn:Disconnect(); conn = nil end
+            local lRoot = Root(LP.Character)
+
+            if not enabled then
+                if lRoot and savedCF then
+                    lRoot.CFrame = savedCF
+                    lRoot.Velocity = Vector3.zero
+                    lRoot.RotVelocity = Vector3.zero
+                    savedCF = nil
+                end
+                if lRoot then attach(lRoot, lRoot) end
+                return
+            end
+
+            if not GetTargetPlayer() then
+                R3X:MakeNotification({
+                    Name    = "Weld",
+                    Content = "Select a target first!",
+                    Time    = 3,
+                })
+                return
+            end
+
+            if lRoot then savedCF = lRoot.CFrame end
+
+            conn = RunService.Heartbeat:Connect(function()
+                local curLRoot = Root(LP.Character)
+                local target   = GetTargetPlayer()
+                local tRoot    = Root(target and target.Character)
+                if not (curLRoot and tRoot) then return end
+
+                curLRoot.CFrame = CFrame.new(tRoot.Position + offset)
+                    * CFrame.Angles(-math.pi/2, 0, 0)
+                local vel = isFling and Vector3.new(500, 500, 500) or Vector3.zero
+                curLRoot.Velocity    = vel
+                curLRoot.RotVelocity = vel
+                attach(curLRoot, tRoot)
+            end)
+        end
+    })
+end
+
+local function CreateBindFeature(tab, name, offset)
+    local conn = nil
+    tab:AddToggle({
+        Name = name,
+        Default = false,
+        Callback = function(enabled)
+            if conn then conn:Disconnect(); conn = nil end
+            local lRoot = Root(LP.Character)
+
+            if not enabled then
+                if lRoot then
+                    lRoot.Velocity = Vector3.zero
+                    attach(lRoot, lRoot)
+                end
+                return
+            end
+
+            if not GetTargetPlayer() then
+                R3X:MakeNotification({
+                    Name    = "Weld",
+                    Content = "Select a target first!",
+                    Time    = 3,
+                })
+                return
+            end
+
+            conn = RunService.Heartbeat:Connect(function()
+                local curLRoot = Root(LP.Character)
+                local target   = GetTargetPlayer()
+                local tRoot    = Root(target and target.Character)
+                if curLRoot and tRoot then
+                    curLRoot.CFrame   = tRoot.CFrame * CFrame.new(offset)
+                    curLRoot.Velocity = Vector3.zero
+                    attach(curLRoot, tRoot)
+                end
+            end)
+        end
+    })
+end
+
+local function CreateRocketFeature(tab, name, speed)
+    local conn = nil
+    tab:AddToggle({
+        Name = name,
+        Default = false,
+        Callback = function(enabled)
+            if conn then conn:Disconnect(); conn = nil end
+            if not enabled then return end
+
+            local lRoot = Root(LP.Character)
+            local target = GetTargetPlayer()
+            local tRoot  = Root(target and target.Character)
+            if not (lRoot and tRoot) then
+                R3X:MakeNotification({
+                    Name    = "Weld",
+                    Content = "Select a target first!",
+                    Time    = 3,
+                })
+                return
+            end
+
+            local savedCF = lRoot.CFrame
+            conn = RunService.Heartbeat:Connect(function()
+                if not tRoot.Parent then return end
+                local pos = tRoot.Position + Vector3.new(0, -3, 0)
+                lRoot.CFrame         = CFrame.new(pos, pos + Vector3.new(0, 1, 0))
+                lRoot.Velocity       = Vector3.new(0, speed, 0)
+                lRoot.RotVelocity    = Vector3.zero
+                attach(lRoot, tRoot)
+            end)
+
+            task.delay(0.2, function()
+                if conn then conn:Disconnect(); conn = nil end
+                lRoot.CFrame         = savedCF
+                lRoot.Velocity       = Vector3.zero
+                lRoot.RotVelocity    = Vector3.zero
+                attach(lRoot, lRoot)
+            end)
+        end
+    })
+end
+
+-- ═════════════════════════ UI ═════════════════════════
+local Window = R3X:MakeWindow({
+    Name         = "R3X Combat Hub",
+    IntroEnabled = true,
+    IntroText    = "R3X Combat System v3",
+    SaveConfig   = false,
+})
+
+Window:SetGradient(Color3.fromRGB(150, 0, 255))
+
+-- ═════════════════════════ TAB: Main ═════════════════════════
+local MainTab = Window:MakeTab({ Name = "Main", Icon = "home" })
+
+MainTab:AddSection({ Name = "🎯 Target Selection (Global)" })
+
+local targetStatus = MainTab:AddParagraph("Selected Target:", "None")
+
+local targetDropdown
+targetDropdown = MainTab:AddDropdown({
+    Name    = "Target Player",
+    Options = {},
+    Callback = function(val)
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr.Name == val then
+                State.Target = plr
+                pcall(function()
+                    targetStatus:Set(val .. " (@" .. plr.Name .. ")")
+                end)
+                R3X:MakeNotification({
+                    Name    = "Target Selected",
+                    Content = plr.DisplayName .. " (@" .. plr.Name .. ")",
+                    Time    = 3,
+                })
+                break
+            end
+        end
+    end,
+})
+
+local function RefreshTargetList()
+    local opts = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            table.insert(opts, plr.Name)
+        end
+    end
+    pcall(function() targetDropdown:Refresh(opts, true) end)
+end
+RefreshTargetList()
+
+Players.PlayerAdded:Connect(function()
+    task.wait(0.5)
+    RefreshTargetList()
+end)
+Players.PlayerRemoving:Connect(function(p)
+    if State.Target == p then
+        State.Target = nil
+        pcall(function() targetStatus:Set("None") end)
+    end
+    RefreshTargetList()
+end)
+
+MainTab:AddSection({ Name = "📦 Box Spawner (Select Boxes)" })
+
+for _, box in ipairs(Boxes) do
+    MainTab:AddToggle({
+        Name    = box.Name .. " Block",
+        Default = false,
+        Callback = function(v)
+            box.Enabled = v
+        end,
+    })
+end
+
+MainTab:AddButton({
+    Name = "🔥 Fire Selected Boxes",
+    Callback = function()
+        local fired = FireSelectedBoxes()
+        if #fired == 0 then
+            R3X:MakeNotification({
+                Name    = "Boxes",
+                Content = "Select at least one box first!",
+                Time    = 3,
+            })
+        else
+            R3X:MakeNotification({
+                Name    = "Boxes",
+                Content = "Fired: " .. table.concat(fired, ", "),
+                Time    = 3,
+            })
+        end
+    end,
+})
+
+local SpamRunning = false
+MainTab:AddToggle({
+    Name    = "Auto Spam Selected",
+    Default = false,
+    Callback = function(on)
+        State.SpamEnabled = on
+        if on and not SpamRunning then
+            SpamRunning = true
+            task.spawn(function()
+                while State.SpamEnabled do
+                    FireSelectedBoxes()
+                    task.wait(0.3)
+                end
+                SpamRunning = false
+            end)
+        end
+    end,
+})
+
+-- ═════════════════════════ TAB: Combat ═════════════════════════
+local CombatTab = Window:MakeTab({ Name = "Combat", Icon = "star" })
+CombatTab:AddSection({ Name = "Hitbox Expansion (Fixed)" })
+
+CombatTab:AddToggle({
+    Name    = "Expand Enemy Hitbox",
+    Default = false,
+    Callback = function(on)
+        State.HitboxOn = on
+        if on then
+            ApplyHitbox()
+            R3X:MakeNotification({
+                Name    = "Hitbox",
+                Content = "Mode: " .. State.HitboxMode,
+                Time    = 3,
+            })
+        else
+            ResetHitbox()
+        end
+    end,
+})
+
+CombatTab:AddDropdown({
+    Name    = "Hitbox Method",
+    Options = { "HRP Only", "HRP + Extra Part", "All Parts", "All Methods" },
+    Default = "HRP + Extra Part",
+    Callback = function(val)
+        State.HitboxMode = val
+        if State.HitboxOn then
+            ResetHitbox()
+            task.wait(0.1)
+            ApplyHitbox()
+        end
+    end,
+})
+
+CombatTab:AddSlider({
+    Name      = "Hitbox Size",
+    Min       = 5, Max = 50, Default = 15, Increment = 1,
+    ValueName = " studs",
+    Callback = function(val)
+        State.HitboxSize = val
+        if State.HitboxOn then ApplyHitbox() end
+    end,
+})
+
+CombatTab:AddParagraph("💡 Tip",
+    "If Hitbox doesn't work on any method, game uses server-side hit detection (client-side changes ignored).")
+
+CombatTab:AddSection({ Name = "Sword Reach" })
+
+CombatTab:AddToggle({
+    Name    = "Enable Sword Reach",
+    Default = false,
+    Callback = function(on)
+        State.ReachOn = on
+        if not on then ResetReach() end
+    end,
+})
+
+CombatTab:AddSlider({
+    Name      = "Reach Size",
+    Min       = 5, Max = 50, Default = 15, Increment = 1,
+    ValueName = " studs",
+    Callback = function(val)
+        State.ReachSize = val
+    end,
+})
+
+-- ═════════════════════════ TAB: ESP ═════════════════════════
+local ESPTab = Window:MakeTab({ Name = "ESP", Icon = "eye" })
+ESPTab:AddSection({ Name = "Player ESP" })
+
+ESPTab:AddToggle({
+    Name    = "Enable ESP",
+    Default = false,
+    Callback = function(on)
+        State.ESPOn = on
+        if on then EnableESP() else DisableESP() end
+    end,
+})
+
+-- ═════════════════════════ TAB: Weld ═════════════════════════
+local WeldTab = Window:MakeTab({ Name = "Weld", Icon = "star" })
+
+WeldTab:AddSection({ Name = "🎯 Weld Target (Local to Tab)" })
+
+local weldTargetStatus = WeldTab:AddParagraph("Current Target:", "None")
+
+local weldTargetDropdown
+weldTargetDropdown = WeldTab:AddDropdown({
+    Name    = "Select Target",
+    Options = {},
+    Callback = function(val)
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr.Name == val then
+                State.Target = plr
+                pcall(function()
+                    weldTargetStatus:Set(val .. " (@" .. plr.Name .. ")")
+                end)
+                R3X:MakeNotification({
+                    Name    = "Weld Target",
+                    Content = "→ " .. plr.Name,
+                    Time    = 2,
+                })
+                break
+            end
+        end
+    end,
+})
+
+local function RefreshWeldTargetList()
+    local opts = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            table.insert(opts, plr.Name)
+        end
+    end
+    pcall(function() weldTargetDropdown:Refresh(opts, true) end)
+end
+RefreshWeldTargetList()
+
+Players.PlayerAdded:Connect(function()
+    task.wait(0.5)
+    RefreshWeldTargetList()
+end)
+Players.PlayerRemoving:Connect(function()
+    RefreshWeldTargetList()
+end)
+
+WeldTab:AddSection({ Name = "⚔️ Fling & Attach" })
+CreateMoveFeature(WeldTab, "Fling Player",  Vector3.new(0, 0, 0),    true)
+CreateMoveFeature(WeldTab, "Fling 2.0",     Vector3.new(0, -2.5, 0), true)
+CreateMoveFeature(WeldTab, "Platform Fly",  Vector3.new(0, -2.8, 0), false)
+CreateMoveFeature(WeldTab, "Magic Carpet",  Vector3.new(0, -3.1, 0), false)
+CreateMoveFeature(WeldTab, "Elevator",      Vector3.new(0, -2.6, 0), false)
+CreateMoveFeature(WeldTab, "Anti Jump",     Vector3.new(0, 3.5, 0),  false)
+
+WeldTab:AddSection({ Name = "🏃 Binds & Speed" })
+CreateBindFeature(WeldTab, "Infinite Jump",        Vector3.new(0, -5.75, 0))
+CreateBindFeature(WeldTab, "Speed Boost (slow)",   Vector3.new(0, 0.7, 1))
+CreateBindFeature(WeldTab, "Speed Boost (medium)", Vector3.new(0, 0.7, 0.5))
+CreateBindFeature(WeldTab, "Speed Boost (fast)",   Vector3.new(0, 0.7, 0.35))
+CreateBindFeature(WeldTab, "Movement Breaker",     Vector3.new(0, 0.7, -0.8))
+
+WeldTab:AddSection({ Name = "🚀 Rockets" })
+CreateRocketFeature(WeldTab, "Rocket Target", 50)
+CreateRocketFeature(WeldTab, "GODSPEED", 5000)
+
+WeldTab:AddSection({ Name = "💥 Fling" })
+
+local flinging = false
+WeldTab:AddButton({
+    Name = "NaN Fling",
+    Callback = function()
+        if flinging then return end
+        local char   = LP.Character
+        local lRoot  = Root(char)
+        local lHum   = Hum(char)
+        local target = GetTargetPlayer()
+        local tRoot  = Root(target and target.Character)
+        if not (lRoot and lHum and tRoot) then
+            R3X:MakeNotification({
+                Name    = "Weld",
+                Content = "Select target first!",
+                Time    = 3,
+            })
+            return
+        end
+
+        flinging = true
+        local savedCF       = lRoot.CFrame
+        local savedVel      = lRoot.Velocity
+        local savedPlatform = lHum.PlatformStand
+        local vec           = Vector3.new(0/0, 0/0, 0/0)
+
+        lHum.PlatformStand = true
+        local conn
+        conn = RunService.Heartbeat:Connect(function()
+            lRoot.CFrame                  = tRoot.CFrame
+            lRoot.AssemblyLinearVelocity  = vec
+            lRoot.AssemblyAngularVelocity = vec
+            pcall(function() lHum:Move(vec) end)
+            attach(lRoot, tRoot)
+        end)
+
+        task.delay(1.5, function()
+            if conn then conn:Disconnect() end
+            lHum.PlatformStand             = savedPlatform
+            lRoot.AssemblyLinearVelocity   = Vector3.zero
+            lRoot.AssemblyAngularVelocity  = Vector3.zero
+            lRoot.CFrame                   = savedCF
+            lRoot.Velocity                 = savedVel
+            lRoot.RotVelocity              = Vector3.zero
+            attach(lRoot, lRoot)
+            flinging = false
+        end)
+    end,
+})
+
+WeldTab:AddSection({ Name = "🛡️ Protection" })
+
+local anflc = nil
+local AntiFlingBlacklist = {}
+WeldTab:AddToggle({
+    Name    = "Anti Fling",
+    Default = false,
+    Callback = function(enabled)
+        if anflc then anflc:Disconnect(); anflc = nil end
+        if not enabled then return end
+        anflc = RunService.RenderStepped:Connect(function()
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr == LP or AntiFlingBlacklist[plr] then continue end
+                local hrp = Root(plr.Character)
+                if hrp and hrp.AssemblyLinearVelocity.Magnitude > 67 then
+                    AntiFlingBlacklist[plr] = true
+                    for _, part in ipairs(plr.Character:GetDescendants()) do
+                        if part:IsA("BasePart") then
+                            part.CanCollide = false
+                        end
+                    end
+                end
+            end
+        end)
+    end,
+})
+
+local antiVoidConn = nil
+WeldTab:AddToggle({
+    Name    = "Anti-Void",
+    Default = false,
+    Callback = function(enabled)
+        if antiVoidConn then antiVoidConn:Disconnect(); antiVoidConn = nil end
+        if not enabled then return end
+        antiVoidConn = RunService.Heartbeat:Connect(function()
+            local lRoot = Root(LP.Character)
+            if lRoot and lRoot.Position.Y < (workspace.FallenPartsDestroyHeight + 10) then
+                lRoot.CFrame                   = CFrame.new(State.SpawnPos)
+                lRoot.AssemblyLinearVelocity   = Vector3.zero
+                lRoot.AssemblyAngularVelocity  = Vector3.zero
+            end
+        end)
+    end,
+})
+
+-- ═════════════════════════ TAB: Utility ═════════════════════════
+local UtilTab = Window:MakeTab({ Name = "Utility", Icon = "settings" })
+
+UtilTab:AddSection({ Name = "Nearby Parts Weld" })
+
+UtilTab:AddToggle({
+    Name    = "Weld Nearby Parts",
+    Default = false,
+    Callback = function(on)
+        State.WeldOn = on
+        if not on then CleanupWelds() end
+    end,
+})
+
+UtilTab:AddSlider({
+    Name      = "Weld Radius",
+    Min       = 5, Max = 100, Default = 30, Increment = 5,
+    ValueName = " studs",
+    Callback = function(val)
+        State.WeldRadius = val
+    end,
+})
+
+UtilTab:AddButton({
+    Name = "Clear All Welds",
+    Callback = function()
+        CleanupWelds()
+        R3X:MakeNotification({
+            Name    = "Welding",
+            Content = "All welds cleared",
+            Time    = 2,
+        })
+    end,
+})
+
+UtilTab:AddSection({ Name = "Invisibility (uses target)" })
+
+UtilTab:AddToggle({
+    Name    = "Enable Invisibility",
+    Default = false,
+    Callback = function(on)
+        if on then
+            if not GetTargetPlayer() then
+                R3X:MakeNotification({
+                    Name    = "Invisibility",
+                    Content = "Select a target player first!",
+                    Time    = 3,
+                })
+                return
+            end
+            State.InvisOn = true
+            SetupInvisibility()
+        else
+            State.InvisOn = false
+            if State.InvisCleanup then
+                pcall(State.InvisCleanup)
+                State.InvisCleanup = nil
+            end
+        end
+    end,
+})
+
+UtilTab:AddSection({ Name = "TP Tool" })
+
+UtilTab:AddButton({
+    Name = "Give TP Tool",
+    Callback = function()
+        CreateTPTool()
+        R3X:MakeNotification({
+            Name    = "TP Tool",
+            Content = "Tool added to backpack",
+            Time    = 3,
+        })
+    end,
+})
+
+-- ═════════════════════════ MAIN LOOP ═════════════════════════
+RunService.Heartbeat:Connect(function()
+    if State.HitboxOn then ApplyHitbox() end
+    if State.ReachOn  then ApplyReach()  end
+    if State.WeldOn   then pcall(WeldNearbyParts) end
+end)
+
+-- ═════════════════════════ SPAWN TRACKING ═════════════════════════
+LP.CharacterAdded:Connect(function(char)
+    local hrp = char:WaitForChild("HumanoidRootPart", 5)
+    if hrp then
+        State.SpawnPos = hrp.Position + Vector3.new(0, 5, 0)
+    end
+    task.wait(1)
+    if State.InvisOn then
+        if State.InvisCleanup then
+            pcall(State.InvisCleanup)
+            State.InvisCleanup = nil
+        end
+        if GetTargetPlayer() then
+            SetupInvisibility()
+        end
+    end
+end)
+
+if LP.Character then
+    local lRoot = Root(LP.Character)
+    if lRoot then
+        State.SpawnPos = lRoot.Position + Vector3.new(0, 5, 0)
+    end
+end
+
+-- Welcome
+task.wait(0.5)
+R3X:MakeNotification({
+    Name    = "R3X Combat Hub",
+    Content = "v3 Loaded — Hitbox Fixed + Box Selection",
+    Image   = "rbxassetid://4384403532",
+    Time    = 5,
+})
